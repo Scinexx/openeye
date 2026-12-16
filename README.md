@@ -35,6 +35,7 @@ OpenEye is a RealmEye-style tracker for Open RotMG, the open-source recreation o
 - **Bot separation**: the server's bots are kept out of rankings, loot and the player graveyard
 - **Live server status** with current and 24-hour peak player counts, a count of how long the server has been unreachable, and a note on every page if the data stops updating
 - **Sound**: the game's own sound button in the theme menu mutes every sound on the site
+- **Marked cheaters**: a red C before the name of every account the game server has marked as a cheater (its hiscores' `reviewed_accounts`), on every name they have played under
 - **Last active** on profiles: the latest change, loot or death OpenEye saw from that player
 
 ## How it works

@@ -84,6 +84,13 @@ export function createGameApi(apiBase, siteUrl = '') {
       if (data.characters !== undefined) {
         data.characters = Array.isArray(data.characters) ? data.characters.filter(validCharacter) : undefined;
       }
+      // Accounts the server has marked as cheaters, [{account, reviewed_on: 'YYYY-MM-DD'}].
+      // Older servers leave it out; malformed entries are dropped.
+      if (data.reviewed_accounts !== undefined) {
+        data.reviewed_accounts = Array.isArray(data.reviewed_accounts)
+          ? data.reviewed_accounts.filter(r => Number.isSafeInteger(r?.account) && typeof r.reviewed_on === 'string' && r.reviewed_on.length <= 32)
+          : undefined;
+      }
       return data;
     },
 

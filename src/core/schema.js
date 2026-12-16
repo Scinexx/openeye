@@ -71,7 +71,10 @@ export const SCHEMA = [
   // What happened in a guild: joined, left, rank (detail = new rank), upgrade (detail = hall level).
   `CREATE TABLE IF NOT EXISTS guild_events (
     guild INTEGER NOT NULL, at INTEGER NOT NULL, account INTEGER NOT NULL, kind TEXT NOT NULL, detail INTEGER,
-    PRIMARY KEY (guild, at, account, kind))`
+    PRIMARY KEY (guild, at, account, kind))`,
+  // Accounts the game server has marked as cheaters (the hiscores' reviewed_accounts), with the
+  // date of the mark. Replaced on every poll, so a lifted mark disappears.
+  `CREATE TABLE IF NOT EXISTS cheaters (account INTEGER PRIMARY KEY, reviewed_on TEXT NOT NULL)`
 ];
 // Columns added after the first release. SQLite has no ADD COLUMN IF NOT EXISTS, so
 // "duplicate column" errors are expected and ignored.

@@ -135,9 +135,10 @@ const form = req => new Promise(res => { let b = ''; req.on('data', c => (b += c
  *   OpenRotMG PR #624 do. Without it both are missing, as on servers before that PR.
  *   leakBots also lists a bot's character and death, to check OpenEye drops them itself.
  */
-export function createMock({ticking = true, pr624 = false, leakBots = false, deathStats = false, guilds = false} = {}) {
+export function createMock({ticking = true, pr624 = false, leakBots = false, deathStats = false, guilds = false, cheaters = false} = {}) {
   // Changeable while running (tests switch stats at death on, as a server upgrade would).
-  const options = {deathStats, guilds};
+  // cheaters: account ids the server has marked (its reviewed_accounts), or false for an older server.
+  const options = {deathStats, guilds, cheaters};
   const stats = {requests: {}};
   return createServer(async (req, res) => {
     const url = new URL(req.url, 'http://x');
@@ -157,6 +158,7 @@ export function createMock({ticking = true, pr624 = false, leakBots = false, dea
       return sendJson({updated_at: Math.floor(Date.now() / 1000), collectible_items: collectible,
         players: players.map(({items, ...p}, i) => (g?.roster[i] ? {...p, guild: {id: g.roster[i].id, name: g.roster[i].name, rank: g.roster[i].rank, fame: g.roster[i].fame}} : p)),
         ...(g ? {guilds: g.guilds} : {}),
+        ...(options.cheaters ? {reviewed_accounts: options.cheaters.map(account => ({account, reviewed_on: '2026-12-10'}))} : {}),
         ...(pr624 ? {characters: [...living, ...(leakBots ? [{...living[0], account: bots[0].account, id: 99999}] : [])]} : {})});
     }
     if (url.pathname === '/api/graveyard' && pr624) {
@@ -199,5 +201,6 @@ export function createMock({ticking = true, pr624 = false, leakBots = false, dea
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const port = Number(process.argv[2] ?? 18900);
-  createMock({pr624: process.argv.includes('--pr624'), deathStats: process.argv.includes('--death-stats'), guilds: process.argv.includes('--guilds')}).listen(port, '127.0.0.1', () => console.log(`Mock OpenRotMG API on http://127.0.0.1:${port}`));
+  createMock({pr624: process.argv.includes('--pr624'), deathStats: process.argv.includes('--death-stats'), guilds: process.argv.includes('--guilds'),
+    cheaters: process.argv.includes('--cheaters') ? [players[1].account, players[4].account] : false}).listen(port, '127.0.0.1', () => console.log(`Mock OpenRotMG API on http://127.0.0.1:${port}`));
 }

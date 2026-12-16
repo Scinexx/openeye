@@ -195,6 +195,16 @@ export class Collector {
       );
     }
     if (Array.isArray(data.guilds)) stmts.push(...await this.guildStatements(data, known, at));
+    // Marked cheaters: the server's list replaces ours each poll. Servers without it leave
+    // the field out and the table is left alone.
+    if (Array.isArray(data.reviewed_accounts)) {
+      const marks = JSON.stringify(data.reviewed_accounts.map(r => ({account: r.account, on: r.reviewed_on})));
+      stmts.push(
+        db.prepare('DELETE FROM cheaters'),
+        db.prepare(`INSERT OR REPLACE INTO cheaters(account, reviewed_on)
+          SELECT json_extract(value, '$.account'), json_extract(value, '$.on') FROM json_each(?)`).bind(marks)
+      );
+    }
     await db.batch(stmts);
     if (added || changed) this.log.info(`hiscores: ${data.players.length} players, ${added} new, ${changed} changed`);
 

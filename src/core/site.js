@@ -500,7 +500,15 @@ export function makeApi(db, catalog, settings) {
       since: Number(await getMeta(db, 'guilds_since') ?? 0) || null};
   }
 
-  return {status, summary, crown, crownHistory, fameToday, fameEarned, deadliest, rankings, characters, search, player, graveyard, death, legends, loot, lootTiers, items, item, guilds, guild};
+  // Every name a marked cheater has played under (current and former), with the date of the
+  // mark, so the site can badge them wherever a name appears, old deaths included.
+  async function cheaters() {
+    const rows = await q(`SELECT n.name, c.reviewed_on FROM cheaters c JOIN name_history n ON n.account = c.account
+      UNION SELECT p.name, c.reviewed_on FROM cheaters c JOIN players p ON p.account = c.account`);
+    return {cheaters: rows.map(r => ({name: r.name, since: r.reviewed_on}))};
+  }
+
+  return {status, summary, crown, crownHistory, cheaters, fameToday, fameEarned, deadliest, rankings, characters, search, player, graveyard, death, legends, loot, lootTiers, items, item, guilds, guild};
 }
 
 const int = (v, max) => Math.min(max, Math.max(1, Math.floor(Number(v)) || 1));
@@ -511,6 +519,7 @@ export async function routeApi(api, url) {
   let m;
   if (p === '/api/status') return api.status();
   if (p === '/api/crown') return api.crown();
+  if (p === '/api/cheaters') return api.cheaters();
   if (p === '/api/crown-history') return api.crownHistory();
   if (p === '/api/summary') return api.summary();
   if ((m = p.match(/^\/api\/rankings\/([a-z_]+)$/))) return api.rankings(m[1]);

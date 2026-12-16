@@ -209,8 +209,20 @@ function crownIcon(stars, size = 16, fill = null) {
   const label = 'Most fame earned in the last 24 hours';
   return h`<svg class="crown" width="${size}" height="${size}" viewBox="0 0 24 24" role="img" aria-label="${label}"><title>${label}</title><path fill="${STAR_COLORS[tier]}" stroke="#1b1e26" stroke-width="1.6" stroke-linejoin="round" d="M2.5 7.5l5 4.5 4.5-8 4.5 8 5-4.5-1.8 12.5H4.3z"/><path fill="#1b1e26" fill-opacity=".28" d="M4 17.2h16l-.3 2.3H4.3z"/><circle cx="2.5" cy="7.2" r="1.5" fill="${STAR_COLORS[tier]}" stroke="#1b1e26" stroke-width="1.2"/><circle cx="12" cy="3.4" r="1.5" fill="${STAR_COLORS[tier]}" stroke="#1b1e26" stroke-width="1.2"/><circle cx="21.5" cy="7.2" r="1.5" fill="${STAR_COLORS[tier]}" stroke="#1b1e26" stroke-width="1.2"/></svg>`;
 }
+// Marked cheaters: accounts the game server has confirmed cheating (its hiscores'
+// reviewed_accounts). A red C goes in front of every name they have played under.
+let CHEATERS = new Map();
+async function loadCheaters() {
+  try { CHEATERS = new Map((await get('/api/cheaters')).cheaters.map(c => [c.name.toLowerCase(), c.since])); } catch { /* keep the last list */ }
+}
+const cheatTag = (name, size = 16) => {
+  const since = CHEATERS.get(String(name ?? '').toLowerCase());
+  if (since === undefined) return '';
+  const label = `Marked as a cheater by the game server${since ? ` on ${since}` : ''}`;
+  return h`<span class="cheat-tag" style="--s:${size}px" role="img" aria-label="${label}" title="${label}">C</span>`;
+};
 const rankIcon = (name, stars, size = 16, star = true) => (crowned(name) ? crownIcon(stars, size) : star ? starIcon(stars, size) : '');
-const playerLink = (name, stars, {star = true} = {}) => h`<span class="player">${rankIcon(name, stars, 16, star)}<a href="/player/${encodeURIComponent(name)}" data-link>${name}</a></span>`;
+const playerLink = (name, stars, {star = true} = {}) => h`<span class="player">${rankIcon(name, stars, 16, star)}${cheatTag(name)}<a href="/player/${encodeURIComponent(name)}" data-link>${name}</a></span>`;
 // Bots have no player page, so their name is plain text with a badge.
 const ownerLink = d => (d.is_bot ? h`<span class="who">${d.name} <span class="badge bot" title="A computer-controlled character run by the game server">Bot</span></span>`
   : d.is_guest ? h`<span class="who">${d.name} <span class="badge" title="A player on an account that never chose a name; not on the hiscores, so no profile">Guest</span></span>`
@@ -1100,7 +1112,7 @@ function profileStats(data, p, estimated, killer) {
 // ---- The Crown: every reign since records began ----
 const CROWN_SPANS = [[1, '24 hours'], [7, '7 days'], [30, '30 days'], [0, 'All time']];
 const ordinal = n => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
-const crownWho = (name, stars, size = 16) => h`<span class="player">${crownIcon(stars, size)}<a href="/player/${encodeURIComponent(name)}" data-link>${name}</a></span>`;
+const crownWho = (name, stars, size = 16) => h`<span class="player">${crownIcon(stars, size)}${cheatTag(name, size)}<a href="/player/${encodeURIComponent(name)}" data-link>${name}</a></span>`;
 
 async function crownPage() {
   const d = await get('/api/crown-history');
@@ -1138,7 +1150,7 @@ async function crownPage() {
       <div class="crown-hero-icon" aria-hidden="true">${crownIcon(cur[4], 76)}</div>
       <div class="crown-hero-text">
         <p class="crown-eyebrow">Wearing the crown</p>
-        <h1 class="crown-holder"><a href="/player/${encodeURIComponent(cur[3])}" data-link>${cur[3]}</a></h1>
+        <h1 class="crown-holder">${cheatTag(cur[3], 30)}<a href="/player/${encodeURIComponent(cur[3])}" data-link>${cur[3]}</a></h1>
         <dl class="crown-facts">
           <div><dt>Reign</dt><dd class="gold" data-reign-since="${cur[0]}">${downFor(cur[0])}</dd>
             <span>${lengths.indexOf(cur[1] - cur[0]) >= 0 ? `${ordinal(lengths.indexOf(cur[1] - cur[0]) + 1)} longest of ${fmt(lengths.length)}` : ''}</span></div>
@@ -1280,7 +1292,7 @@ async function player(name) {
   view(h`
     <div class="player-head">
       ${crowned(p.name) ? crownIcon(p.stars, 34) : starIcon(p.stars, 34)}
-      <h1>${p.name}</h1>
+      <h1>${cheatTag(p.name, 28)}${p.name}</h1>
       ${discordIcon(p.discord_id)}
       ${!p.listed ? h`<span class="badge">No longer on the hiscores</span>` : ''}
     </div>
@@ -2298,8 +2310,8 @@ async function codexResults(q) {
 async function playerResults(q) {
   const r = await get(`/api/search?q=${encodeURIComponent(q)}`).catch(() => ({players: [], former: []}));
   return [
-    ...r.players.map(p => h`<li><a href="/player/${encodeURIComponent(p.name)}" data-link><span class="player">${rankIcon(p.name, p.stars)}${p.name}</span><span class="muted">${fmt(p.stars)}</span></a></li>`),
-    ...r.former.map(f => h`<li><a href="/player/${encodeURIComponent(f.name)}" data-link><span class="player">${rankIcon(f.name, f.stars)}${f.name}</span><span class="muted">was ${f.former}</span></a></li>`),
+    ...r.players.map(p => h`<li><a href="/player/${encodeURIComponent(p.name)}" data-link><span class="player">${rankIcon(p.name, p.stars)}${cheatTag(p.name)}${p.name}</span><span class="muted">${fmt(p.stars)}</span></a></li>`),
+    ...r.former.map(f => h`<li><a href="/player/${encodeURIComponent(f.name)}" data-link><span class="player">${rankIcon(f.name, f.stars)}${cheatTag(f.name)}${f.name}</span><span class="muted">was ${f.former}</span></a></li>`),
     ...(r.guilds ?? []).map(g => h`<li><a href="/guild/${encodeURIComponent(g.name)}" data-link><span class="player">${g.name}</span><span class="muted">Guild</span></a></li>`)
   ];
 }
@@ -3010,9 +3022,9 @@ async function footer() {
   } catch { /* server stopped */ }
 }
 
-await Promise.all([loadCatalog(), loadCrown(), loadGraves(), loadAuras(), loadWalk(), loadDyes(), loadThemeArt()]);
+await Promise.all([loadCatalog(), loadCrown(), loadCheaters(), loadGraves(), loadAuras(), loadWalk(), loadDyes(), loadThemeArt()]);
 drawBrand();
 themeFx(document.documentElement.dataset.theme ?? '');
 route();
 footer();
-setInterval(() => { footer(); loadCrown(); }, 60000);
+setInterval(() => { footer(); loadCrown(); loadCheaters(); }, 60000);
