@@ -210,19 +210,20 @@ function crownIcon(stars, size = 16, fill = null) {
   return h`<svg class="crown" width="${size}" height="${size}" viewBox="0 0 24 24" role="img" aria-label="${label}"><title>${label}</title><path fill="${STAR_COLORS[tier]}" stroke="#1b1e26" stroke-width="1.6" stroke-linejoin="round" d="M2.5 7.5l5 4.5 4.5-8 4.5 8 5-4.5-1.8 12.5H4.3z"/><path fill="#1b1e26" fill-opacity=".28" d="M4 17.2h16l-.3 2.3H4.3z"/><circle cx="2.5" cy="7.2" r="1.5" fill="${STAR_COLORS[tier]}" stroke="#1b1e26" stroke-width="1.2"/><circle cx="12" cy="3.4" r="1.5" fill="${STAR_COLORS[tier]}" stroke="#1b1e26" stroke-width="1.2"/><circle cx="21.5" cy="7.2" r="1.5" fill="${STAR_COLORS[tier]}" stroke="#1b1e26" stroke-width="1.2"/></svg>`;
 }
 // Marked cheaters: accounts the game server has confirmed cheating (its hiscores'
-// reviewed_accounts). A red C goes in front of every name they have played under.
+// reviewed_accounts). Every name they have played under gets a poop in place of their star.
 let CHEATERS = new Map();
 async function loadCheaters() {
   try { CHEATERS = new Map((await get('/api/cheaters')).cheaters.map(c => [c.name.toLowerCase(), c.since])); } catch { /* keep the last list */ }
 }
-const cheatTag = (name, size = 16) => {
-  const since = CHEATERS.get(String(name ?? '').toLowerCase());
-  if (since === undefined) return '';
-  const label = `Marked as a cheater by the game server${since ? ` on ${since}` : ''}`;
-  return h`<span class="cheat-tag" style="--s:${size}px" role="img" aria-label="${label}" title="${label}">C</span>`;
-};
-const rankIcon = (name, stars, size = 16, star = true) => (crowned(name) ? crownIcon(stars, size) : star ? starIcon(stars, size) : '');
-const playerLink = (name, stars, {star = true} = {}) => h`<span class="player">${rankIcon(name, stars, 16, star)}${cheatTag(name)}<a href="/player/${encodeURIComponent(name)}" data-link>${name}</a></span>`;
+const cheater = name => CHEATERS.has(String(name ?? '').toLowerCase());
+function poopIcon(stars, size = 16) {
+  // Coloured like the rank star it replaces.
+  const tier = Math.min(5, Math.floor((stars ?? 0) / Math.max(1, CLASSES.size)));
+  const fill = STAR_COLOR_LIST[tier], line = '#1b1e26';
+  return h`<svg class="poop" width="${size}" height="${size}" viewBox="0 0 24 24" role="img" aria-label="Cheater"><title>Cheater</title><g fill="${fill}" stroke="${line}" stroke-width="1.5" stroke-linejoin="round"><rect x="2" y="15" width="20" height="7.5" rx="3.6"/><rect x="4.8" y="9.6" width="14.4" height="6.6" rx="3.2"/><path d="M8 10.6c0-2.6 1.8-3.9 4-4.1 1.2-.1 1.6-1.2 1-2.9 2.9.6 4.2 2.8 4 4.9-.1 1.2-.5 2.1-1 2.1z"/></g><path fill="#fff" fill-opacity=".35" d="M4.3 17.4c1.5-.9 3.6-1.2 5.3-1"/><circle cx="9.6" cy="12.7" r="1.45" fill="#fff"/><circle cx="14.4" cy="12.7" r="1.45" fill="#fff"/><circle cx="9.9" cy="12.9" r=".7" fill="${line}"/><circle cx="14.1" cy="12.9" r=".7" fill="${line}"/><path d="M9 18.3q3 2.3 6 0" fill="none" stroke="${line}" stroke-width="1.3" stroke-linecap="round"/></svg>`;
+}
+const rankIcon = (name, stars, size = 16, star = true) => (cheater(name) ? poopIcon(stars, size) : crowned(name) ? crownIcon(stars, size) : star ? starIcon(stars, size) : '');
+const playerLink = (name, stars, {star = true} = {}) => h`<span class="player">${rankIcon(name, stars, 16, star)}<a href="/player/${encodeURIComponent(name)}" data-link>${name}</a></span>`;
 // Bots have no player page, so their name is plain text with a badge.
 const ownerLink = d => (d.is_bot ? h`<span class="who">${d.name} <span class="badge bot" title="A computer-controlled character run by the game server">Bot</span></span>`
   : d.is_guest ? h`<span class="who">${d.name} <span class="badge" title="A player on an account that never chose a name; not on the hiscores, so no profile">Guest</span></span>`
@@ -1112,7 +1113,7 @@ function profileStats(data, p, estimated, killer) {
 // ---- The Crown: every reign since records began ----
 const CROWN_SPANS = [[1, '24 hours'], [7, '7 days'], [30, '30 days'], [0, 'All time']];
 const ordinal = n => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
-const crownWho = (name, stars, size = 16) => h`<span class="player">${crownIcon(stars, size)}${cheatTag(name, size)}<a href="/player/${encodeURIComponent(name)}" data-link>${name}</a></span>`;
+const crownWho = (name, stars, size = 16) => h`<span class="player">${cheater(name) ? poopIcon(stars, size) : crownIcon(stars, size)}<a href="/player/${encodeURIComponent(name)}" data-link>${name}</a></span>`;
 
 async function crownPage() {
   const d = await get('/api/crown-history');
@@ -1150,7 +1151,7 @@ async function crownPage() {
       <div class="crown-hero-icon" aria-hidden="true">${crownIcon(cur[4], 76)}</div>
       <div class="crown-hero-text">
         <p class="crown-eyebrow">Wearing the crown</p>
-        <h1 class="crown-holder">${cheatTag(cur[3], 30)}<a href="/player/${encodeURIComponent(cur[3])}" data-link>${cur[3]}</a></h1>
+        <h1 class="crown-holder"><a href="/player/${encodeURIComponent(cur[3])}" data-link>${cur[3]}</a></h1>
         <dl class="crown-facts">
           <div><dt>Reign</dt><dd class="gold" data-reign-since="${cur[0]}">${downFor(cur[0])}</dd>
             <span>${lengths.indexOf(cur[1] - cur[0]) >= 0 ? `${ordinal(lengths.indexOf(cur[1] - cur[0]) + 1)} longest of ${fmt(lengths.length)}` : ''}</span></div>
@@ -1291,8 +1292,8 @@ async function player(name) {
     ...data.fameGains.map(g => g.at), ...data.collection.map(c => c.found_at), ...data.deaths.map(d => d.died_at ?? 0)) || null;
   view(h`
     <div class="player-head">
-      ${crowned(p.name) ? crownIcon(p.stars, 34) : starIcon(p.stars, 34)}
-      <h1>${cheatTag(p.name, 28)}${p.name}</h1>
+      ${cheater(p.name) ? poopIcon(p.stars, 34) : crowned(p.name) ? crownIcon(p.stars, 34) : starIcon(p.stars, 34)}
+      <h1>${p.name}</h1>
       ${discordIcon(p.discord_id)}
       ${!p.listed ? h`<span class="badge">No longer on the hiscores</span>` : ''}
     </div>
@@ -2310,8 +2311,8 @@ async function codexResults(q) {
 async function playerResults(q) {
   const r = await get(`/api/search?q=${encodeURIComponent(q)}`).catch(() => ({players: [], former: []}));
   return [
-    ...r.players.map(p => h`<li><a href="/player/${encodeURIComponent(p.name)}" data-link><span class="player">${rankIcon(p.name, p.stars)}${cheatTag(p.name)}${p.name}</span><span class="muted">${fmt(p.stars)}</span></a></li>`),
-    ...r.former.map(f => h`<li><a href="/player/${encodeURIComponent(f.name)}" data-link><span class="player">${rankIcon(f.name, f.stars)}${cheatTag(f.name)}${f.name}</span><span class="muted">was ${f.former}</span></a></li>`),
+    ...r.players.map(p => h`<li><a href="/player/${encodeURIComponent(p.name)}" data-link><span class="player">${rankIcon(p.name, p.stars)}${p.name}</span><span class="muted">${fmt(p.stars)}</span></a></li>`),
+    ...r.former.map(f => h`<li><a href="/player/${encodeURIComponent(f.name)}" data-link><span class="player">${rankIcon(f.name, f.stars)}${f.name}</span><span class="muted">was ${f.former}</span></a></li>`),
     ...(r.guilds ?? []).map(g => h`<li><a href="/guild/${encodeURIComponent(g.name)}" data-link><span class="player">${g.name}</span><span class="muted">Guild</span></a></li>`)
   ];
 }

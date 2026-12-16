@@ -497,15 +497,11 @@ td.main-metric { font: 700 1.15rem var(--display); color: var(--accent); }
 
 /* Star rank icon next to player names */
 .player { display: inline-flex; align-items: center; gap: 5px; }
-/* A marked cheater: a red box with a C in front of the name. --s is its size. */
-.cheat-tag { flex: none; display: inline-grid; place-items: center; width: var(--s, 16px); height: var(--s, 16px);
-  background: #c62828; color: #fff; border: 1px solid #5c0d0d; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .18);
-  font: 800 calc(var(--s, 16px) * .74)/1 var(--body); text-shadow: 0 1px 0 rgb(0 0 0 / .45); cursor: help; vertical-align: -2px; }
-h1:has(> .cheat-tag) { display: inline-flex; align-items: center; }
-h1 > .cheat-tag { margin-right: .3em; }
+/* A marked cheater's poop, in place of their star. */
+.poop { flex: none; display: inline-block; vertical-align: -2px; }
 .star { flex: none; display: inline-block; vertical-align: -2px; }
-.rows .title .star { margin-right: 5px; }
-.player-head .star { align-self: center; }
+.rows .title .star, .rows .title .poop { margin-right: 5px; }
+.player-head .star, .player-head .poop { align-self: center; }
 .tabs.compact button { padding: 6px 10px; font-size: 0.95rem; }
 
 /* Loot history */
