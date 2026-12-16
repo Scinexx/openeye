@@ -15,7 +15,11 @@ function h(strings, ...values) {
 
 // ---------- data ----------
 const cache = new Map();
+// With Hide cheaters on, every board and feed is asked for without marked cheaters (clean=1),
+// so the lists fill up with the next players instead of showing gaps.
+const hidingCheaters = () => document.documentElement.classList.contains('hide-cheaters');
 async function get(path) {
+  if (hidingCheaters() && path.startsWith('/api/') && !/^\/api\/(cheaters|status)\b/.test(path)) path += `${path.includes('?') ? '&' : '?'}clean=1`;
   const res = await fetch(path, {cache: 'no-store'});
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw Object.assign(new Error(data.error ?? `Request failed (${res.status})`), {status: res.status});
@@ -710,7 +714,7 @@ async function home() {
     </div>
     <section class="panel" style="margin-top:24px">
       <header><h2>Top players</h2><a href="/rankings/stars" data-link>Full rankings</a></header>
-      <div class="table-wrap"><table class="keep-cheaters">
+      <div class="table-wrap"><table>
         <thead><tr>${Object.keys(BOARDS).map(b => h`<th><a href="/rankings/${b}" data-link>${BOARDS[b].title}</a></th>`)}</tr></thead>
         <tbody>${[0, 1, 2, 3, 4].map(i => h`<tr>${Object.keys(BOARDS).map(b => {
           const p = s.top[b][i];
@@ -915,7 +919,7 @@ async function bestCharacters() {
         <a href="${link({dead: '1'})}" data-link ${dead ? raw('aria-current="page"') : ''}>Dead</a>
       </nav>
     </div>
-    <section class="panel"><div class="table-wrap"><table class="chars-board keep-cheaters">
+    <section class="panel"><div class="table-wrap"><table class="chars-board">
       <thead><tr><th>Rank</th><th>Character</th><th>Player</th><th class="n">Level</th><th class="n"${sort === 'fame' ? raw(' aria-sort="descending"') : ''}>Fame</th><th class="n"${sort === 'maxed' ? raw(' aria-sort="descending"') : ''}>Maxed</th><th class="n"${sort === 'gear' ? raw(' aria-sort="descending"') : ''}>Gear bonus</th><th>Equipment</th>${dead ? h`<th>Died</th>` : ''}</tr></thead>
       <tbody id="char-body"></tbody>
     </table></div></section>`);
@@ -981,7 +985,7 @@ async function rankings(board) {
     <div class="page-head"><div><h1>Rankings</h1></div></div>
     ${boardTabs(board)}
     <div class="controls"><label class="sr" for="rank-filter">Filter players</label><input id="rank-filter" type="search" placeholder="Filter by name"><span class="muted">${fmt(players.length)} ranked players</span></div>
-    <section class="panel"><div class="table-wrap"><table class="keep-cheaters">
+    <section class="panel"><div class="table-wrap"><table>
       <thead><tr><th>Rank</th><th>Player</th>${cols.map(c => h`<th class="n"${c === board ? raw(' aria-sort="descending"') : ''}><a href="/rankings/${c}" data-link>${BOARDS[c].short}</a></th>`)}</tr></thead>
       <tbody id="rank-body"></tbody>
     </table></div></section>`);
@@ -1187,7 +1191,7 @@ async function crownPage() {
     <div class="grid-2 crown-grid">
       <section class="panel">
         <header><h2>Most time crowned</h2><span class="muted">since ${day(d.from)}</span></header>
-        ${all.length ? h`<div class="table-wrap"><table class="crown-table keep-cheaters">
+        ${all.length ? h`<div class="table-wrap"><table class="crown-table">
           <thead><tr><th>#</th><th>Player</th><th>Time crowned</th><th class="n">Reigns</th><th class="n">Longest</th></tr></thead>
           <tbody>${all.slice(0, 15).map((e, i) => h`<tr class="${i ? '' : 'top1'}">
             <td class="rank">${i + 1}</td>
@@ -1224,7 +1228,7 @@ async function crownPage() {
       </section>
       <section class="panel">
         <header><h2>Rivalries</h2><span class="muted">most handovers between two players</span></header>
-        ${rivals.length ? h`<ul class="rows crown-rivals keep-cheaters">${rivals.map(r => h`<li>
+        ${rivals.length ? h`<ul class="rows crown-rivals">${rivals.map(r => h`<li>
           <span class="rival">${crownWho(r.a[3], r.a[4])} <b class="took">${r.took.get(r.a[2]) ?? 0}</b></span>
           <span class="versus"><i style="width:${((r.took.get(r.a[2]) ?? 0) / r.n) * 100}%;background:${allColors.get(r.a[2])}"></i><i style="width:${((r.took.get(r.b[2]) ?? 0) / r.n) * 100}%;background:${allColors.get(r.b[2])}"></i></span>
           <span class="rival right"><b class="took">${r.took.get(r.b[2]) ?? 0}</b> ${crownWho(r.b[3], r.b[4])}</span>
@@ -1614,7 +1618,7 @@ async function legends(span) {
         <a href="${at(span, 'players')}" data-link ${board === 'players' ? raw('aria-current="page"') : ''} title="Players on the game’s board, without the bots">Players only</a>
       </nav>
     </div>
-    <section class="panel"><div class="table-wrap"><table class="legends-table keep-cheaters">
+    <section class="panel"><div class="table-wrap"><table class="legends-table">
       <colgroup><col class="c-rank"><col class="c-char"><col class="c-player"><col class="c-fame"><col class="c-gear"><col class="c-killer"><col class="c-died"></colgroup>
       <thead><tr><th>Rank</th><th>Character</th><th>Player</th><th class="n">Fame</th><th>Equipment</th><th>Killed by</th><th>Died</th></tr></thead>
       <tbody>${l.rows.length ? l.rows.map(d => h`<tr class="${d.rank === 1 ? 'top1' : ''}">
@@ -2189,7 +2193,7 @@ async function guildPage(name) {
     ${g.next ? h`<div class="guild-progress" role="progressbar" aria-valuemin="0" aria-valuemax="${g.next}" aria-valuenow="${Math.min(g.fame, g.next)}" aria-label="Guild fame toward Guild Hall ${g.level + 1}"><span style="width:${(toNext * 100).toFixed(1)}%"></span><em>${fmt(Math.min(g.fame, g.next))} / ${fmt(g.next)} toward Guild Hall ${g.level + 1}</em></div>` : ''}
     <div class="grid-2" style="margin-top:24px">
       <section class="panel"><header><h2>Members</h2><span class="muted">${fmt(data.members.length)}</span></header>
-        ${data.members.length ? h`<ul class="rows keep-cheaters">${data.members.map(m => h`<li>
+        ${data.members.length ? h`<ul class="rows">${data.members.map(m => h`<li>
           <span class="grow"><span class="title">${playerLink(m.name, m.stars)}</span><span class="sub">${GUILD_RANKS[m.rank] ?? 'Member'}</span></span>
           <span class="num fame" title="Fame paid to the guild">${fmt(m.fame)}</span>
         </li>`)}</ul>` : h`<p class="empty">No members on the hiscores.</p>`}
@@ -3032,13 +3036,14 @@ footer();
 setInterval(() => { footer(); loadCrown(); loadCheaters(); }, 60000);
 
 // Hide cheaters: the switch beside the settings cog (and in the cog's menu on narrow screens).
-// Rows about a marked cheater disappear; in ranked lists, and where a cheater is the page's
-// subject, their name is crossed out instead. Remembered per browser; theme.js applies it
-// before the first paint.
-function setHideCheaters(on) {
+// On, the boards, feeds and counts come from the API without marked cheaters (see get()), and
+// the page is drawn again; where they still appear (guild pages, their own profile, search)
+// their names are crossed out. Remembered per browser; theme.js applies it before the first paint.
+function setHideCheaters(on, redraw = true) {
   document.documentElement.classList.toggle('hide-cheaters', on);
   try { localStorage.setItem('hideCheaters', on ? '1' : '0'); } catch { /* storage unavailable */ }
   document.querySelectorAll('.cheat-switch').forEach(b => b.setAttribute('aria-checked', String(on)));
+  if (redraw) loadCrown().then(() => route());
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('.cheat-switch');
@@ -3046,4 +3051,4 @@ document.addEventListener('click', e => {
   e.stopPropagation();
   setHideCheaters(!document.documentElement.classList.contains('hide-cheaters'));
 });
-setHideCheaters(document.documentElement.classList.contains('hide-cheaters'));
+setHideCheaters(hidingCheaters(), false);

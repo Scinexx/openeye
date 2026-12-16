@@ -72,13 +72,19 @@ const rankedSqlFor = min => board => `SELECT account, name, discord_id, base_fam
  * @param catalog  {items: [...]} from public/catalog/items.json
  * @param settings  from loadSettings()
  */
-export function makeApi(db, catalog, settings) {
+export function makeApi(db, catalog, settings, {clean = false} = {}) {
   const q = async (sql, ...args) => (await db.prepare(sql).bind(...args).all()).results;
   const one = (sql, ...args) => db.prepare(sql).bind(...args).first();
   const notableJson = JSON.stringify(catalog.items.filter(i => i.notable).map(i => i.id));
   const untiered = new Set(catalog.items.filter(i => i.untiered).map(i => i.id));
-  const RANKED = rankedWhere(settings.minRankedStat);
-  const rankedSql = rankedSqlFor(settings.minRankedStat);
+  // clean: the site with marked cheaters left out (the Hide cheaters switch, ?clean=1). Every
+  // board, feed and count is worked out again without them, so the next players move up.
+  // Guild pages, profiles and search keep them (the site crosses their names out instead).
+  const NC = alias => (clean ? ` AND ${alias}account NOT IN (SELECT account FROM cheaters)` : '');
+  const rankedP = alias => rankedWhere(settings.minRankedStat, alias) + NC(alias);
+  const PLAYER_DEATH = `NOT ${IS_BOT}${NC('d.')}`;
+  const RANKED = rankedP('');
+  const rankedSql = board => rankedSqlFor(settings.minRankedStat)(board) + NC('');
   const rankedCount = async () => (await one(`SELECT COUNT(*) AS n FROM players WHERE ${RANKED}`)).n;
 
   // ---- loot history filters: each item gets a tier ('ut', '0', '1', ... or null) and a type ----
@@ -128,14 +134,14 @@ export function makeApi(db, catalog, settings) {
   async function notableFinds(limit) {
     const players = await rankedCount();
     const popular = new Set(players >= settings.popularUtMinPlayers
-      ? (await q(`SELECT item FROM collection_items c JOIN players p ON p.account = c.account AND ${rankedWhere(settings.minRankedStat, 'p.')}
+      ? (await q(`SELECT item FROM collection_items c JOIN players p ON p.account = c.account AND ${rankedP('p.')}
           GROUP BY item HAVING COUNT(*) >= ?`, Math.ceil(players * settings.popularUtShare))).map(r => r.item)
       : []);
     // first: nobody had looted this item before (the earliest find of it on record).
     const rows = await q(`SELECT c.account, p.name, p.stars, c.item, c.found_at,
-        NOT EXISTS (SELECT 1 FROM collection_items x WHERE x.item = c.item AND x.found_at < c.found_at) AS first
+        NOT EXISTS (SELECT 1 FROM collection_items x WHERE x.item = c.item AND x.found_at < c.found_at${NC('x.')}) AS first
       FROM collection_items c JOIN players p ON p.account = c.account
-      WHERE c.item IN (SELECT value FROM json_each(?)) ORDER BY c.found_at DESC LIMIT 200`, notableJson);
+      WHERE c.item IN (SELECT value FROM json_each(?))${NC('c.')} ORDER BY c.found_at DESC LIMIT 200`, notableJson);
     return rows.filter(f => !(popular.has(f.item) && untiered.has(f.item))).slice(0, limit)
       .map(f => ({...f, first: !!f.first && untiered.has(f.item)}));
   }
@@ -155,7 +161,7 @@ export function makeApi(db, catalog, settings) {
   async function legendBoard(span) {
     const since = SPANS[span] ? now() - SPANS[span] : null;
     const rows = await q(`SELECT ${DEATH_COLS}, COALESCE(p.name, d.name) AS player FROM deaths d LEFT JOIN players p ON p.account = d.account
-      WHERE (p.account IS NOT NULL OR ${IS_GUEST}) AND d.died_at IS NOT NULL${since ? ' AND d.died_at > ?' : ''}
+      WHERE (p.account IS NOT NULL OR ${IS_GUEST}) AND d.died_at IS NOT NULL${since ? ' AND d.died_at > ?' : ''}${NC('d.')}
         AND d.account IN (SELECT account FROM legends WHERE timespan = ?)
       ORDER BY d.total_fame DESC, d.died_at ASC, d.char_id ASC LIMIT ${LEGENDS_SIZE}`, ...(since ? [since] : []), span);
     return rows.map((d, i) => ({...parseDeath(d), rank: i + 1}));
@@ -180,7 +186,7 @@ export function makeApi(db, catalog, settings) {
     // over the days it was most likely earned (src/core/backfill.js), so it counts in the
     // period it fell in, the same as on their fame graph.
     return q(`SELECT p.name, p.stars, SUM(g.amount) AS fame FROM fame_gains g
-      JOIN players p ON p.account = g.account AND ${rankedWhere(settings.minRankedStat, 'p.')}
+      JOIN players p ON p.account = g.account AND ${rankedP('p.')}
       WHERE g.at > ? GROUP BY g.account HAVING fame > 0 ORDER BY fame DESC, MAX(g.at) ASC LIMIT ?`, now() - days * 86400, limit);
   }
   /**
@@ -196,7 +202,7 @@ export function makeApi(db, catalog, settings) {
     if (reignCache && t - reignCache.at < 60) return reignCache.list;
     const from = Number(await getMeta(db, 'fame_earned_since') ?? t);
     const gains = await q(`SELECT g.account, g.at, g.amount FROM fame_gains g
-      JOIN players p ON p.account = g.account AND ${rankedWhere(settings.minRankedStat, 'p.')}
+      JOIN players p ON p.account = g.account AND ${rankedP('p.')}
       WHERE g.at > ? AND g.amount > 0 ORDER BY g.at`, from - 86400);
     // Events: a gain counts from its time until 24 hours later.
     const times = [...new Set([from, ...gains.map(g => g.at), ...gains.map(g => g.at + 86400)])].filter(x => x >= from && x <= t).sort((x, y) => x - y);
@@ -236,14 +242,14 @@ export function makeApi(db, catalog, settings) {
   /** Deadliest enemies: player deaths by killer (bots never), optionally level 20 only. */
   async function deadliest(level20 = false) {
     const rows = await q(`SELECT d.killed_by AS name, COUNT(*) AS kills, SUM(d.level = 20) AS kills20, MAX(d.died_at) AS last
-      FROM deaths d WHERE d.killed_by IS NOT NULL AND d.killed_by != '' AND NOT ${IS_BOT}${level20 ? ' AND d.level = 20' : ''}
+      FROM deaths d WHERE d.killed_by IS NOT NULL AND d.killed_by != '' AND ${PLAYER_DEATH}${level20 ? ' AND d.level = 20' : ''}
       GROUP BY d.killed_by ORDER BY kills DESC, last DESC LIMIT 500`);
     return {level20, enemies: rows.map((r, i) => ({...r, rank: i + 1}))};
   }
   /** Oryx's most loyal: the enemy that has killed the most level 20 players. */
   async function mostLoyal() {
     return one(`SELECT d.killed_by AS name, COUNT(*) AS kills, MAX(d.died_at) AS last FROM deaths d
-      WHERE d.level = 20 AND d.killed_by IS NOT NULL AND d.killed_by != '' AND NOT ${IS_BOT}
+      WHERE d.level = 20 AND d.killed_by IS NOT NULL AND d.killed_by != '' AND ${PLAYER_DEATH}
       GROUP BY d.killed_by ORDER BY kills DESC, last DESC LIMIT 1`);
   }
   /** The crown goes to whoever leads the last-24-hours fame board. */
@@ -258,7 +264,7 @@ export function makeApi(db, catalog, settings) {
   async function crownForecast() {
     const t = now();
     const gains = await q(`SELECT g.account, g.at, g.amount FROM fame_gains g
-      JOIN players p ON p.account = g.account AND ${rankedWhere(settings.minRankedStat, 'p.')}
+      JOIN players p ON p.account = g.account AND ${rankedP('p.')}
       WHERE g.at > ? AND g.amount > 0 ORDER BY g.at`, t - 86400);
     const sums = new Map(), last = new Map();
     for (const g of gains) { sums.set(g.account, (sums.get(g.account) ?? 0) + g.amount); last.set(g.account, g.at); }
@@ -289,24 +295,24 @@ export function makeApi(db, catalog, settings) {
   async function summary() {
     const counts = await one(`SELECT
       (SELECT COUNT(*) FROM players WHERE ${RANKED}) AS players,
-      (SELECT COUNT(*) FROM deaths d WHERE NOT ${IS_BOT}) AS deaths,
+      (SELECT COUNT(*) FROM deaths d WHERE ${PLAYER_DEATH}) AS deaths,
       (SELECT COUNT(*) FROM deaths d WHERE ${IS_BOT}) AS botDeaths,
-      (SELECT COUNT(*) FROM collection_items) AS finds,
-      (SELECT COUNT(DISTINCT item) FROM collection_items) AS distinctItems,
+      (SELECT COUNT(*) FROM collection_items WHERE 1${NC('')}) AS finds,
+      (SELECT COUNT(DISTINCT item) FROM collection_items WHERE 1${NC('')}) AS distinctItems,
       (SELECT COUNT(*) FROM collectible_items) AS collectible`);
     const top = {};
     await Promise.all(BOARDS.map(async board => {
       top[board] = await q(`${rankedSql(board)} AND ${board} > 0 ORDER BY ${board} DESC, account LIMIT 5`);
     }));
     // The homepage shows level 20 deaths only; every death is in the graveyard.
-    const recentDeaths = (await q(`SELECT ${DEATH_COLS} FROM deaths d WHERE NOT ${IS_BOT} AND d.level = 20
+    const recentDeaths = (await q(`SELECT ${DEATH_COLS} FROM deaths d WHERE ${PLAYER_DEATH} AND d.level = 20
       ORDER BY COALESCE(d.died_at, d.discovered_at) DESC LIMIT 8`)).map(parseDeath);
     // The day's memorial (the most stats maxed among player deaths of the last 24 hours, the
     // browser picks) and the realm's strongest (the same among living characters).
     const fallen = (await q(`SELECT ${DEATH_COLS}, p.name AS player FROM deaths d JOIN players p ON p.account = d.account
-      WHERE d.died_at > ? AND NOT ${IS_BOT} ORDER BY d.total_fame DESC LIMIT 200`, now() - 86400)).map(parseDeath);
+      WHERE d.died_at > ? AND ${PLAYER_DEATH} ORDER BY d.total_fame DESC LIMIT 200`, now() - 86400)).map(parseDeath);
     const living = (await q(`SELECT c.char_id, c.account, p.name, p.stars, c.class, c.level, c.fame, c.stats, c.equipment, c.tex1, c.tex2
-      FROM characters c JOIN players p ON p.account = c.account AND ${rankedWhere(settings.minRankedStat, 'p.')}
+      FROM characters c JOIN players p ON p.account = c.account AND ${rankedP('p.')}
       WHERE c.seen_at > ? ORDER BY c.fame DESC LIMIT 500`, now() - 3600)).map(c => ({...c, stats: JSON.parse(c.stats), equipment: JSON.parse(c.equipment)}));
     return {counts, top, recentDeaths, recentFinds: await notableFinds(10), fameToday: await fameToday(3), status: await status(),
       loyal: await mostLoyal(), fallen, living, crowns: await crownsSince(1), crownsFrom: Number(await getMeta(db, 'fame_earned_since') ?? now())};
@@ -319,12 +325,12 @@ export function makeApi(db, catalog, settings) {
       const rows = await q(`SELECT d.char_id, d.account, p.name, p.stars, d.class, d.tex1, d.tex2, d.level, COALESCE(d.base_fame, d.total_fame) AS fame,
           d.total_fame, d.equipment, d.died_at,
           COALESCE(d.base_stats, (SELECT cs.stats FROM char_stats cs WHERE cs.char_id = d.char_id)) AS stats
-        FROM deaths d JOIN players p ON p.account = d.account AND ${rankedWhere(settings.minRankedStat, 'p.')}
+        FROM deaths d JOIN players p ON p.account = d.account AND ${rankedP('p.')}
         WHERE d.died_at IS NOT NULL ORDER BY fame DESC, d.char_id LIMIT 5000`);
       return {dead: true, characters: rows.map(c => ({...c, stats: c.stats ? JSON.parse(c.stats) : null, equipment: JSON.parse(c.equipment).slice(0, 4)}))};
     }
     const rows = await q(`SELECT c.char_id, c.account, p.name, p.stars, c.class, c.level, c.fame, c.stats, c.equipment, c.tex1, c.tex2
-      FROM characters c JOIN players p ON p.account = c.account AND ${rankedWhere(settings.minRankedStat, 'p.')}
+      FROM characters c JOIN players p ON p.account = c.account AND ${rankedP('p.')}
       WHERE c.seen_at > ? ORDER BY c.fame DESC, c.char_id`, now() - 3600);
     return {characters: rows.map(c => ({...c, stats: JSON.parse(c.stats), equipment: JSON.parse(c.equipment)}))};
   }
@@ -387,7 +393,7 @@ export function makeApi(db, catalog, settings) {
   async function graveyard({page = 1, sort = 'recent', cls = null, bots = false, name = '', per = 40}) {
     const order = sort === 'fame' ? 'd.total_fame DESC, d.died_at DESC' : 'COALESCE(d.died_at, d.discovered_at) DESC';
     const conds = [], args = [];
-    if (!bots) conds.push(`NOT ${IS_BOT}`);
+    if (!bots) conds.push(`${PLAYER_DEATH}`);
     if (name) {
       const like = `%${name.replace(/[%_\\]/g, m => '\\' + m)}%`;
       conds.push(`(d.name LIKE ? ESCAPE '\\' OR p.name LIKE ? ESCAPE '\\')`);
@@ -399,7 +405,7 @@ export function makeApi(db, catalog, settings) {
       one(`SELECT COUNT(*) AS n ${where}`, ...args, ...(cls ? [cls] : [])),
       q(`SELECT ${DEATH_COLS}, p.name AS player ${where} ORDER BY ${order} LIMIT ? OFFSET ?`, ...args, ...(cls ? [cls] : []), per, (page - 1) * per),
       q(`SELECT d.class, COUNT(*) AS n ${base} GROUP BY d.class`, ...args),
-      one(`SELECT SUM(NOT ${IS_BOT}) AS players, SUM(${IS_BOT}) AS bots FROM deaths d`)
+      one(`SELECT SUM(${PLAYER_DEATH}) AS players, SUM(${IS_BOT}) AS bots FROM deaths d`)
     ]);
     const places = await legendPlaces();
     return {total: total.n, page, per, byClass, bots, name,
@@ -443,6 +449,7 @@ export function makeApi(db, catalog, settings) {
     const args = [JSON.stringify(ids)];
     if (days > 0) { where.push('c.found_at >= ?'); args.push(now() - days * 86400); }
     if (player) { where.push('p.name = ? COLLATE NOCASE'); args.push(player); }
+    if (clean) where.push('c.account NOT IN (SELECT account FROM cheaters)');
     const sql = `FROM collection_items c JOIN players p ON p.account = c.account WHERE ${where.join(' AND ')}`;
     const [total, rows] = await Promise.all([
       one(`SELECT COUNT(*) AS n ${sql}`, ...args),
@@ -453,7 +460,7 @@ export function makeApi(db, catalog, settings) {
 
   async function items() {
     const [owners, collectible, players] = await Promise.all([
-      q('SELECT item, COUNT(*) AS owners, MIN(found_at) AS first_found FROM collection_items GROUP BY item'),
+      q(`SELECT item, COUNT(*) AS owners, MIN(found_at) AS first_found FROM collection_items WHERE 1${NC('')} GROUP BY item`),
       q('SELECT item FROM collectible_items'),
       rankedCount()
     ]);
@@ -463,10 +470,10 @@ export function makeApi(db, catalog, settings) {
   async function item(id) {
     const [owners, collectible, deaths, players] = await Promise.all([
       q(`SELECT c.account, p.name, p.stars, c.found_at FROM collection_items c JOIN players p ON p.account = c.account
-        WHERE c.item = ? ORDER BY c.found_at`, id),
+        WHERE c.item = ?${NC('c.')} ORDER BY c.found_at`, id),
       one('SELECT 1 AS y FROM collectible_items WHERE item = ?', id),
       q(`SELECT ${DEATH_COLS}, p.name AS player FROM deaths d LEFT JOIN players p ON p.account = d.account
-        WHERE NOT ${IS_BOT} AND d.equipment LIKE ? ORDER BY d.total_fame DESC LIMIT 200`, `%${id}%`),
+        WHERE ${PLAYER_DEATH} AND d.equipment LIKE ? ORDER BY d.total_fame DESC LIMIT 200`, `%${id}%`),
       rankedCount()
     ]);
     return {id, owners, collectible: !!collectible,
@@ -508,7 +515,9 @@ export function makeApi(db, catalog, settings) {
     return {cheaters: rows.map(r => ({name: r.name, since: r.reviewed_on}))};
   }
 
-  return {status, summary, crown, crownHistory, cheaters, fameToday, fameEarned, deadliest, rankings, characters, search, player, graveyard, death, legends, loot, lootTiers, items, item, guilds, guild};
+  const api = {status, summary, crown, crownHistory, cheaters, fameToday, fameEarned, deadliest, rankings, characters, search, player, graveyard, death, legends, loot, lootTiers, items, item, guilds, guild};
+  if (!clean) api.clean = makeApi(db, catalog, settings, {clean: true});
+  return api;
 }
 
 const int = (v, max) => Math.min(max, Math.max(1, Math.floor(Number(v)) || 1));
@@ -516,6 +525,7 @@ const int = (v, max) => Math.min(max, Math.max(1, Math.floor(Number(v)) || 1));
 /** Map an /api/ URL to a handler call. Returns the response body object. */
 export async function routeApi(api, url) {
   const p = url.pathname;
+  if (url.searchParams.get('clean') === '1' && api.clean) api = api.clean;
   let m;
   if (p === '/api/status') return api.status();
   if (p === '/api/crown') return api.crown();

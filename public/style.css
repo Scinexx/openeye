@@ -516,9 +516,8 @@ td.main-metric { font: 700 1.15rem var(--display); color: var(--accent); }
 .player { display: inline-flex; align-items: center; gap: 5px; }
 /* A marked cheater's poop, in place of their star. */
 .poop { flex: none; display: inline-block; vertical-align: -2px; }
-/* Hide cheaters: rows about a marked cheater disappear. Ranked lists (.keep-cheaters) keep the
-   row so the rank numbers still read right, and cross the name out, as do pages about a cheater. */
-html.hide-cheaters :is(.rows > li, tbody > tr):has(.is-cheater):not(.keep-cheaters *) { display: none; }
+/* Hide cheaters: the boards and feeds come without them (the API's clean mode); where a cheater
+   still shows (guild pages, their own profile, search) the name is crossed out. */
 html.hide-cheaters .is-cheater { opacity: .45; }
 html.hide-cheaters .is-cheater a { text-decoration: line-through; text-decoration-thickness: 2px; text-decoration-color: currentColor; }
 /* Headings fill their letters with a gradient (transparent text), so the line gets its own colour. */
