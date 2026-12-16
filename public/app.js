@@ -217,13 +217,13 @@ async function loadCheaters() {
 }
 const cheater = name => CHEATERS.has(String(name ?? '').toLowerCase());
 function poopIcon(stars, size = 16) {
-  // Coloured like the rank star it replaces.
+  // Coloured like the rank star it replaces: one silhouette with a dark outline, nothing inside.
   const tier = Math.min(5, Math.floor((stars ?? 0) / Math.max(1, CLASSES.size)));
-  const fill = STAR_COLOR_LIST[tier], line = '#1b1e26';
-  return h`<svg class="poop" width="${size}" height="${size}" viewBox="0 0 24 24" role="img" aria-label="Cheater"><title>Cheater</title><g fill="${fill}" stroke="${line}" stroke-width="1.5" stroke-linejoin="round"><rect x="2" y="15" width="20" height="7.5" rx="3.6"/><rect x="4.8" y="9.6" width="14.4" height="6.6" rx="3.2"/><path d="M8 10.6c0-2.6 1.8-3.9 4-4.1 1.2-.1 1.6-1.2 1-2.9 2.9.6 4.2 2.8 4 4.9-.1 1.2-.5 2.1-1 2.1z"/></g><path fill="#fff" fill-opacity=".35" d="M4.3 17.4c1.5-.9 3.6-1.2 5.3-1"/><circle cx="9.6" cy="12.7" r="1.45" fill="#fff"/><circle cx="14.4" cy="12.7" r="1.45" fill="#fff"/><circle cx="9.9" cy="12.9" r=".7" fill="${line}"/><circle cx="14.1" cy="12.9" r=".7" fill="${line}"/><path d="M9 18.3q3 2.3 6 0" fill="none" stroke="${line}" stroke-width="1.3" stroke-linecap="round"/></svg>`;
+  const shape = '<rect x="2" y="15" width="20" height="7.5" rx="3.6"/><rect x="4.8" y="9.6" width="14.4" height="6.6" rx="3.2"/><path d="M8 10.6c0-2.6 1.8-3.9 4-4.1 1.2-.1 1.6-1.2 1-2.9 2.9.6 4.2 2.8 4 4.9-.1 1.2-.5 2.1-1 2.1z"/>';
+  return h`<svg class="poop" width="${size}" height="${size}" viewBox="0 0 24 24" role="img" aria-label="Cheater"><title>Cheater</title><g fill="#1b1e26" stroke="#1b1e26" stroke-width="3" stroke-linejoin="round">${raw(shape)}</g><g fill="${STAR_COLOR_LIST[tier]}">${raw(shape)}</g></svg>`;
 }
 const rankIcon = (name, stars, size = 16, star = true) => (cheater(name) ? poopIcon(stars, size) : crowned(name) ? crownIcon(stars, size) : star ? starIcon(stars, size) : '');
-const playerLink = (name, stars, {star = true} = {}) => h`<span class="player">${rankIcon(name, stars, 16, star)}<a href="/player/${encodeURIComponent(name)}" data-link>${name}</a></span>`;
+const playerLink = (name, stars, {star = true} = {}) => h`<span class="player${cheater(name) ? ' is-cheater' : ''}">${rankIcon(name, stars, 16, star)}<a href="/player/${encodeURIComponent(name)}" data-link>${name}</a></span>`;
 // Bots have no player page, so their name is plain text with a badge.
 const ownerLink = d => (d.is_bot ? h`<span class="who">${d.name} <span class="badge bot" title="A computer-controlled character run by the game server">Bot</span></span>`
   : d.is_guest ? h`<span class="who">${d.name} <span class="badge" title="A player on an account that never chose a name; not on the hiscores, so no profile">Guest</span></span>`
@@ -710,7 +710,7 @@ async function home() {
     </div>
     <section class="panel" style="margin-top:24px">
       <header><h2>Top players</h2><a href="/rankings/stars" data-link>Full rankings</a></header>
-      <div class="table-wrap"><table>
+      <div class="table-wrap"><table class="keep-cheaters">
         <thead><tr>${Object.keys(BOARDS).map(b => h`<th><a href="/rankings/${b}" data-link>${BOARDS[b].title}</a></th>`)}</tr></thead>
         <tbody>${[0, 1, 2, 3, 4].map(i => h`<tr>${Object.keys(BOARDS).map(b => {
           const p = s.top[b][i];
@@ -915,7 +915,7 @@ async function bestCharacters() {
         <a href="${link({dead: '1'})}" data-link ${dead ? raw('aria-current="page"') : ''}>Dead</a>
       </nav>
     </div>
-    <section class="panel"><div class="table-wrap"><table class="chars-board">
+    <section class="panel"><div class="table-wrap"><table class="chars-board keep-cheaters">
       <thead><tr><th>Rank</th><th>Character</th><th>Player</th><th class="n">Level</th><th class="n"${sort === 'fame' ? raw(' aria-sort="descending"') : ''}>Fame</th><th class="n"${sort === 'maxed' ? raw(' aria-sort="descending"') : ''}>Maxed</th><th class="n"${sort === 'gear' ? raw(' aria-sort="descending"') : ''}>Gear bonus</th><th>Equipment</th>${dead ? h`<th>Died</th>` : ''}</tr></thead>
       <tbody id="char-body"></tbody>
     </table></div></section>`);
@@ -981,7 +981,7 @@ async function rankings(board) {
     <div class="page-head"><div><h1>Rankings</h1></div></div>
     ${boardTabs(board)}
     <div class="controls"><label class="sr" for="rank-filter">Filter players</label><input id="rank-filter" type="search" placeholder="Filter by name"><span class="muted">${fmt(players.length)} ranked players</span></div>
-    <section class="panel"><div class="table-wrap"><table>
+    <section class="panel"><div class="table-wrap"><table class="keep-cheaters">
       <thead><tr><th>Rank</th><th>Player</th>${cols.map(c => h`<th class="n"${c === board ? raw(' aria-sort="descending"') : ''}><a href="/rankings/${c}" data-link>${BOARDS[c].short}</a></th>`)}</tr></thead>
       <tbody id="rank-body"></tbody>
     </table></div></section>`);
@@ -1113,7 +1113,7 @@ function profileStats(data, p, estimated, killer) {
 // ---- The Crown: every reign since records began ----
 const CROWN_SPANS = [[1, '24 hours'], [7, '7 days'], [30, '30 days'], [0, 'All time']];
 const ordinal = n => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
-const crownWho = (name, stars, size = 16) => h`<span class="player">${cheater(name) ? poopIcon(stars, size) : crownIcon(stars, size)}<a href="/player/${encodeURIComponent(name)}" data-link>${name}</a></span>`;
+const crownWho = (name, stars, size = 16) => h`<span class="player${cheater(name) ? ' is-cheater' : ''}">${cheater(name) ? poopIcon(stars, size) : crownIcon(stars, size)}<a href="/player/${encodeURIComponent(name)}" data-link>${name}</a></span>`;
 
 async function crownPage() {
   const d = await get('/api/crown-history');
@@ -1151,7 +1151,7 @@ async function crownPage() {
       <div class="crown-hero-icon" aria-hidden="true">${crownIcon(cur[4], 76)}</div>
       <div class="crown-hero-text">
         <p class="crown-eyebrow">Wearing the crown</p>
-        <h1 class="crown-holder"><a href="/player/${encodeURIComponent(cur[3])}" data-link>${cur[3]}</a></h1>
+        <h1 class="crown-holder${cheater(cur[3]) ? ' is-cheater' : ''}"><a href="/player/${encodeURIComponent(cur[3])}" data-link>${cur[3]}</a></h1>
         <dl class="crown-facts">
           <div><dt>Reign</dt><dd class="gold" data-reign-since="${cur[0]}">${downFor(cur[0])}</dd>
             <span>${lengths.indexOf(cur[1] - cur[0]) >= 0 ? `${ordinal(lengths.indexOf(cur[1] - cur[0]) + 1)} longest of ${fmt(lengths.length)}` : ''}</span></div>
@@ -1187,7 +1187,7 @@ async function crownPage() {
     <div class="grid-2 crown-grid">
       <section class="panel">
         <header><h2>Most time crowned</h2><span class="muted">since ${day(d.from)}</span></header>
-        ${all.length ? h`<div class="table-wrap"><table class="crown-table">
+        ${all.length ? h`<div class="table-wrap"><table class="crown-table keep-cheaters">
           <thead><tr><th>#</th><th>Player</th><th>Time crowned</th><th class="n">Reigns</th><th class="n">Longest</th></tr></thead>
           <tbody>${all.slice(0, 15).map((e, i) => h`<tr class="${i ? '' : 'top1'}">
             <td class="rank">${i + 1}</td>
@@ -1224,7 +1224,7 @@ async function crownPage() {
       </section>
       <section class="panel">
         <header><h2>Rivalries</h2><span class="muted">most handovers between two players</span></header>
-        ${rivals.length ? h`<ul class="rows crown-rivals">${rivals.map(r => h`<li>
+        ${rivals.length ? h`<ul class="rows crown-rivals keep-cheaters">${rivals.map(r => h`<li>
           <span class="rival">${crownWho(r.a[3], r.a[4])} <b class="took">${r.took.get(r.a[2]) ?? 0}</b></span>
           <span class="versus"><i style="width:${((r.took.get(r.a[2]) ?? 0) / r.n) * 100}%;background:${allColors.get(r.a[2])}"></i><i style="width:${((r.took.get(r.b[2]) ?? 0) / r.n) * 100}%;background:${allColors.get(r.b[2])}"></i></span>
           <span class="rival right"><b class="took">${r.took.get(r.b[2]) ?? 0}</b> ${crownWho(r.b[3], r.b[4])}</span>
@@ -1293,7 +1293,7 @@ async function player(name) {
   view(h`
     <div class="player-head">
       ${cheater(p.name) ? poopIcon(p.stars, 34) : crowned(p.name) ? crownIcon(p.stars, 34) : starIcon(p.stars, 34)}
-      <h1>${p.name}</h1>
+      <h1${raw(cheater(p.name) ? ' class="is-cheater"' : '')}>${p.name}</h1>
       ${discordIcon(p.discord_id)}
       ${!p.listed ? h`<span class="badge">No longer on the hiscores</span>` : ''}
     </div>
@@ -1614,7 +1614,7 @@ async function legends(span) {
         <a href="${at(span, 'players')}" data-link ${board === 'players' ? raw('aria-current="page"') : ''} title="Players on the game’s board, without the bots">Players only</a>
       </nav>
     </div>
-    <section class="panel"><div class="table-wrap"><table class="legends-table">
+    <section class="panel"><div class="table-wrap"><table class="legends-table keep-cheaters">
       <colgroup><col class="c-rank"><col class="c-char"><col class="c-player"><col class="c-fame"><col class="c-gear"><col class="c-killer"><col class="c-died"></colgroup>
       <thead><tr><th>Rank</th><th>Character</th><th>Player</th><th class="n">Fame</th><th>Equipment</th><th>Killed by</th><th>Died</th></tr></thead>
       <tbody>${l.rows.length ? l.rows.map(d => h`<tr class="${d.rank === 1 ? 'top1' : ''}">
@@ -2189,7 +2189,7 @@ async function guildPage(name) {
     ${g.next ? h`<div class="guild-progress" role="progressbar" aria-valuemin="0" aria-valuemax="${g.next}" aria-valuenow="${Math.min(g.fame, g.next)}" aria-label="Guild fame toward Guild Hall ${g.level + 1}"><span style="width:${(toNext * 100).toFixed(1)}%"></span><em>${fmt(Math.min(g.fame, g.next))} / ${fmt(g.next)} toward Guild Hall ${g.level + 1}</em></div>` : ''}
     <div class="grid-2" style="margin-top:24px">
       <section class="panel"><header><h2>Members</h2><span class="muted">${fmt(data.members.length)}</span></header>
-        ${data.members.length ? h`<ul class="rows">${data.members.map(m => h`<li>
+        ${data.members.length ? h`<ul class="rows keep-cheaters">${data.members.map(m => h`<li>
           <span class="grow"><span class="title">${playerLink(m.name, m.stars)}</span><span class="sub">${GUILD_RANKS[m.rank] ?? 'Member'}</span></span>
           <span class="num fame" title="Fame paid to the guild">${fmt(m.fame)}</span>
         </li>`)}</ul>` : h`<p class="empty">No members on the hiscores.</p>`}
@@ -2311,8 +2311,8 @@ async function codexResults(q) {
 async function playerResults(q) {
   const r = await get(`/api/search?q=${encodeURIComponent(q)}`).catch(() => ({players: [], former: []}));
   return [
-    ...r.players.map(p => h`<li><a href="/player/${encodeURIComponent(p.name)}" data-link><span class="player">${rankIcon(p.name, p.stars)}${p.name}</span><span class="muted">${fmt(p.stars)}</span></a></li>`),
-    ...r.former.map(f => h`<li><a href="/player/${encodeURIComponent(f.name)}" data-link><span class="player">${rankIcon(f.name, f.stars)}${f.name}</span><span class="muted">was ${f.former}</span></a></li>`),
+    ...r.players.map(p => h`<li><a href="/player/${encodeURIComponent(p.name)}" data-link><span class="player${cheater(p.name) ? ' is-cheater' : ''}">${rankIcon(p.name, p.stars)}${p.name}</span><span class="muted">${fmt(p.stars)}</span></a></li>`),
+    ...r.former.map(f => h`<li><a href="/player/${encodeURIComponent(f.name)}" data-link><span class="player${cheater(f.name) ? ' is-cheater' : ''}">${rankIcon(f.name, f.stars)}${f.name}</span><span class="muted">was ${f.former}</span></a></li>`),
     ...(r.guilds ?? []).map(g => h`<li><a href="/guild/${encodeURIComponent(g.name)}" data-link><span class="player">${g.name}</span><span class="muted">Guild</span></a></li>`)
   ];
 }
@@ -2576,7 +2576,7 @@ function drawThemeMenu() {
       const kind = invKind(key);
       const what = kind === 'key' ? `${label} key` : kind === 'brew' ? potion : `${label} potion`;
       return h`<button type="button" class="inv-slot ${SLOT_CUTS[i] ?? ''}${gone ? ' drunk' : ''}" role="menuitemradio" aria-checked="${key === current}" aria-label="${gone ? `${what}, used` : `${verb ?? (kind === 'key' ? 'Use' : 'Drink')} the ${what} (click)`}" data-theme-key="${key}"${!gone && it ? raw(` data-tip="${it.id}"`) : ''}><span class="inv-num" aria-hidden="true">${i + 1}</span>${gone ? '' : h`<canvas width="56" height="56" data-potion="${it?.id ?? ''}"></canvas>`}</button>`;
-    })}</div></div>`);
+    })}</div></div><button type="button" class="cheat-switch" role="switch" aria-checked="${document.documentElement.classList.contains('hide-cheaters')}" title="Hide cheaters"><span class="cs-track"><span class="cs-knob"></span></span><span class="cs-label">Hide cheaters</span></button>`);
   themeMenu.querySelectorAll('canvas[data-potion]').forEach(async c => {
     const it = ITEMS.get(Number(c.dataset.potion));
     if (it?.sprite) c.getContext('2d').drawImage(await itemTexture(it, 4), 0, 0);
@@ -2977,6 +2977,7 @@ themeButton.addEventListener('click', e => {
 // open, so items can be used one after another.
 themeMenu.addEventListener('click', e => {
   e.stopPropagation();
+  if (e.target.closest('.cheat-switch')) return setHideCheaters(!document.documentElement.classList.contains('hide-cheaters'));
   if (e.target.closest('.inv-nexus')) return nexus();
   if (e.target.closest('.inv-sound')) {
     muted = !muted;
@@ -3029,3 +3030,20 @@ themeFx(document.documentElement.dataset.theme ?? '');
 route();
 footer();
 setInterval(() => { footer(); loadCrown(); loadCheaters(); }, 60000);
+
+// Hide cheaters: the switch beside the settings cog (and in the cog's menu on narrow screens).
+// Rows about a marked cheater disappear; in ranked lists, and where a cheater is the page's
+// subject, their name is crossed out instead. Remembered per browser; theme.js applies it
+// before the first paint.
+function setHideCheaters(on) {
+  document.documentElement.classList.toggle('hide-cheaters', on);
+  try { localStorage.setItem('hideCheaters', on ? '1' : '0'); } catch { /* storage unavailable */ }
+  document.querySelectorAll('.cheat-switch').forEach(b => b.setAttribute('aria-checked', String(on)));
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('.cheat-switch');
+  if (!b) return;
+  e.stopPropagation();
+  setHideCheaters(!document.documentElement.classList.contains('hide-cheaters'));
+});
+setHideCheaters(document.documentElement.classList.contains('hide-cheaters'));
