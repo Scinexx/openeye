@@ -35,7 +35,7 @@ OpenEye is a RealmEye-style tracker for Open RotMG, the open-source recreation o
 - **Bot separation**: the server's bots are kept out of rankings, loot and the player graveyard
 - **Live server status** with current and 24-hour peak player counts, a count of how long the server has been unreachable, and a note on every page if the data stops updating
 - **Sound**: the game's own sound button in the theme menu mutes every sound on the site
-- **Hide cheaters**: the little poop button in the settings menu, beside the sound button (grey while cheaters are hidden, brown while shown), uses the accounts the game server has marked as cheaters (its hiscores' `reviewed_accounts`, by every name they have played under). It rebuilds every board, feed and count without them (the API's `?clean=1`), so the next players move up; on guild pages, their own profile and in search their names are crossed out instead. On by default; turning it off is remembered per browser
+- **Hide cheaters**: the switch beside the settings cog uses the accounts the game server has marked as cheaters (its hiscores' `reviewed_accounts`, by every name they have played under). It rebuilds every board, feed and count without them (the API's `?clean=1`), so the next players move up; on guild pages, their own profile and in search their names are crossed out instead. On by default; turning it off is remembered per browser. While cheaters are shown, a poop takes the place of their star on the leaderboards (Rankings and Legends); the little poop button in the settings menu shows it on every page
 - **Last active** on profiles: the latest change, loot or death OpenEye saw from that player
 
 ## How it works

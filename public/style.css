@@ -82,7 +82,7 @@ p { margin: 0; }
   position: sticky; top: 0; z-index: 5;
 }
 .topbar-inner {
-  max-width: var(--max); margin: 0 auto; padding: 10px var(--gutter);
+  max-width: calc(var(--max) + 140px); margin: 0 auto; padding: 10px var(--gutter);
   display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
 }
 .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font: 700 1.5rem var(--display); }
@@ -102,7 +102,24 @@ p { margin: 0; }
   border-color: var(--bevel-dark) var(--bevel-light) var(--bevel-light) var(--bevel-dark);
 }
 .search { margin-left: auto; position: relative; display: flex; align-items: stretch; }
-.settings { position: relative; } }
+.settings { position: relative; }
+/* The Hide cheaters switch: beside the cog; on narrower screens just the switch, and below
+   that it moves into the cog's menu so the header stays on one line. */
+.cheat-switch { display: flex; align-items: center; gap: 7px; padding: 0; border: 0; background: none; cursor: pointer; color: var(--bone-dim);
+  font: .82rem var(--display); white-space: nowrap; }
+.cheat-switch:hover { color: var(--bone); }
+.cheat-switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.cs-track { position: relative; flex: none; width: 34px; height: 18px; background: var(--stone-deep);
+  border: 2px solid; border-color: var(--bevel-dark) var(--bevel-light) var(--bevel-light) var(--bevel-dark); }
+.cs-knob { position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; background: var(--bone-dim); transition: transform .15s; }
+.cheat-switch[aria-checked="true"] { color: var(--bone); }
+.cheat-switch[aria-checked="true"] .cs-track { background: #8c2323; }
+.cheat-switch[aria-checked="true"] .cs-knob { transform: translateX(16px); background: #fff; }
+.theme-menu .cheat-switch { display: none; width: 200px; padding: 0 14px 12px; background: #363636; justify-content: space-between; flex-direction: row-reverse;
+  font: 700 15px "Tooltip Sans", "Myriad Pro", sans-serif; color: #b3b3b3; }
+@media (prefers-reduced-motion: reduce) { .cs-knob { transition: none; } }
+@media (max-width: 1319px) { .topbar-inner > .cheat-switch .cs-label { display: none; } }
+@media (max-width: 1219px) { .topbar-inner > .cheat-switch { display: none; } .theme-menu .cheat-switch { display: flex; } }
 /* Shown under the header when the data has not been updated for a while. */
 .stale-note { width: calc(100% - 2 * var(--gutter)); max-width: calc(var(--max) - 2 * var(--gutter)); margin: 12px auto 0; padding: 8px 14px; background: var(--panel); color: var(--bone);
   border-left: 4px solid var(--accent); box-shadow: 0 2px 0 var(--bevel-dark); }
@@ -500,16 +517,17 @@ td.main-metric { font: 700 1.15rem var(--display); color: var(--accent); }
 
 /* Star rank icon next to player names */
 .player { display: inline-flex; align-items: center; gap: 5px; }
-/* Hide cheaters (the poop button in the settings menu): the boards and feeds come without them
-   (the API's clean mode); where a cheater still shows (guild pages, their own profile, search)
-   the name is crossed out. */
+/* A shown cheater's poop, in place of their star. */
+.poop { flex: none; display: inline-block; vertical-align: -2px; }
+/* Hide cheaters: the boards and feeds come without them (the API's clean mode); where a cheater
+   still shows (guild pages, their own profile, search) the name is crossed out. */
 html.hide-cheaters .is-cheater { opacity: .45; }
 html.hide-cheaters .is-cheater a { text-decoration: line-through; text-decoration-thickness: 2px; text-decoration-color: currentColor; }
 /* Headings fill their letters with a gradient (transparent text), so the line gets its own colour. */
 html.hide-cheaters h1.is-cheater { text-decoration: line-through; text-decoration-thickness: .12em; text-decoration-color: var(--bone); }
 .star { flex: none; display: inline-block; vertical-align: -2px; }
-.rows .title .star { margin-right: 5px; }
-.player-head .star { align-self: center; }
+.rows .title .star, .rows .title .poop { margin-right: 5px; }
+.player-head .star, .player-head .poop { align-self: center; }
 .tabs.compact button { padding: 6px 10px; font-size: 0.95rem; }
 
 /* Loot history */

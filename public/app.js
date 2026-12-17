@@ -214,14 +214,26 @@ function crownIcon(stars, size = 16, fill = null) {
   return h`<svg class="crown" width="${size}" height="${size}" viewBox="0 0 24 24" role="img" aria-label="${label}"><title>${label}</title><path fill="${STAR_COLORS[tier]}" stroke="#1b1e26" stroke-width="1.6" stroke-linejoin="round" d="M2.5 7.5l5 4.5 4.5-8 4.5 8 5-4.5-1.8 12.5H4.3z"/><path fill="#1b1e26" fill-opacity=".28" d="M4 17.2h16l-.3 2.3H4.3z"/><circle cx="2.5" cy="7.2" r="1.5" fill="${STAR_COLORS[tier]}" stroke="#1b1e26" stroke-width="1.2"/><circle cx="12" cy="3.4" r="1.5" fill="${STAR_COLORS[tier]}" stroke="#1b1e26" stroke-width="1.2"/><circle cx="21.5" cy="7.2" r="1.5" fill="${STAR_COLORS[tier]}" stroke="#1b1e26" stroke-width="1.2"/></svg>`;
 }
 // Marked cheaters: accounts the game server has confirmed cheating (its hiscores'
-// reviewed_accounts), by every name they have played under. Nothing marks them unless the
-// visitor hides cheaters; then they are left out of the lists, or crossed out where they stay.
+// reviewed_accounts), by every name they have played under. The Hide cheaters switch leaves
+// them out of the lists (crossed out where they stay). While they are shown, a poop takes the
+// place of their star on the leaderboards (Rankings and Legends), or on every page if the
+// visitor turns that on with the poop button in the settings menu.
 let CHEATERS = new Map();
 async function loadCheaters() {
   try { CHEATERS = new Map((await get('/api/cheaters')).cheaters.map(c => [c.name.toLowerCase(), c.since])); } catch { /* keep the last list */ }
 }
 const cheater = name => CHEATERS.has(String(name ?? '').toLowerCase());
-const rankIcon = (name, stars, size = 16, star = true) => (crowned(name) ? crownIcon(stars, size) : star ? starIcon(stars, size) : '');
+let poopEverywhere = false;
+try { poopEverywhere = localStorage.getItem('poopStars') === '1'; } catch { /* storage unavailable */ }
+const onLeaderboard = () => /^\/(rankings|legends)(\/|$)/.test(location.pathname);
+const pooped = name => cheater(name) && !hidingCheaters() && (poopEverywhere || onLeaderboard());
+function poopIcon(stars, size = 16) {
+  // Coloured like the rank star it replaces: one silhouette with a dark outline, nothing inside.
+  const tier = Math.min(5, Math.floor((stars ?? 0) / Math.max(1, CLASSES.size)));
+  const shape = '<rect x="2" y="15" width="20" height="7.5" rx="3.6"/><rect x="4.8" y="9.6" width="14.4" height="6.6" rx="3.2"/><path d="M8 10.6c0-2.6 1.8-3.9 4-4.1 1.2-.1 1.6-1.2 1-2.9 2.9.6 4.2 2.8 4 4.9-.1 1.2-.5 2.1-1 2.1z"/>';
+  return h`<svg class="poop" width="${size}" height="${size}" viewBox="0 0 24 24" role="img" aria-label="Cheater"><title>Cheater</title><g fill="#1b1e26" stroke="#1b1e26" stroke-width="3" stroke-linejoin="round">${raw(shape)}</g><g fill="${STAR_COLOR_LIST[tier]}">${raw(shape)}</g></svg>`;
+}
+const rankIcon = (name, stars, size = 16, star = true) => (pooped(name) ? poopIcon(stars, size) : crowned(name) ? crownIcon(stars, size) : star ? starIcon(stars, size) : '');
 const playerLink = (name, stars, {star = true} = {}) => h`<span class="player${cheater(name) ? ' is-cheater' : ''}">${rankIcon(name, stars, 16, star)}<a href="/player/${encodeURIComponent(name)}" data-link>${name}</a></span>`;
 // Bots have no player page, so their name is plain text with a badge.
 const ownerLink = d => (d.is_bot ? h`<span class="who">${d.name} <span class="badge bot" title="A computer-controlled character run by the game server">Bot</span></span>`
@@ -1112,7 +1124,7 @@ function profileStats(data, p, estimated, killer) {
 // ---- The Crown: every reign since records began ----
 const CROWN_SPANS = [[1, '24 hours'], [7, '7 days'], [30, '30 days'], [0, 'All time']];
 const ordinal = n => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
-const crownWho = (name, stars, size = 16) => h`<span class="player${cheater(name) ? ' is-cheater' : ''}">${crownIcon(stars, size)}<a href="/player/${encodeURIComponent(name)}" data-link>${name}</a></span>`;
+const crownWho = (name, stars, size = 16) => h`<span class="player${cheater(name) ? ' is-cheater' : ''}">${pooped(name) ? poopIcon(stars, size) : crownIcon(stars, size)}<a href="/player/${encodeURIComponent(name)}" data-link>${name}</a></span>`;
 
 async function crownPage() {
   const d = await get('/api/crown-history');
@@ -1291,7 +1303,7 @@ async function player(name) {
     ...data.fameGains.map(g => g.at), ...data.collection.map(c => c.found_at), ...data.deaths.map(d => d.died_at ?? 0)) || null;
   view(h`
     <div class="player-head">
-      ${crowned(p.name) ? crownIcon(p.stars, 34) : starIcon(p.stars, 34)}
+      ${pooped(p.name) ? poopIcon(p.stars, 34) : crowned(p.name) ? crownIcon(p.stars, 34) : starIcon(p.stars, 34)}
       <h1${raw(cheater(p.name) ? ' class="is-cheater"' : '')}>${p.name}</h1>
       ${discordIcon(p.discord_id)}
       ${!p.listed ? h`<span class="badge">No longer on the hiscores</span>` : ''}
@@ -2567,7 +2579,7 @@ function drawThemeMenu() {
   const potions = invItems();
   themeMenu.innerHTML = String(h`<div class="inv-panel">
     <span class="inv-title">Themes</span>
-    <button type="button" class="inv-poop" aria-pressed="${!hidingCheaters()}" aria-label="Cheaters" data-tip-title="Cheaters" data-tip-text="${cheaterTip()}"><canvas width="40" height="40"></canvas></button>
+    <button type="button" class="inv-poop" aria-pressed="${poopEverywhere}" aria-label="Cheaters' poop" data-tip-title="Cheaters' poop" data-tip-text="${poopTip()}"><canvas width="40" height="40"></canvas></button>
     <button type="button" class="inv-sound" aria-pressed="${!muted}" aria-label="Sound" data-tip-title="Sound" data-tip-text="${muted ? 'Off: click to turn sounds on' : 'On: click to mute every sound'}"><canvas width="40" height="40"></canvas></button>
     <button type="button" class="inv-nexus" role="menuitemradio" aria-checked="${current === ''}" aria-label="Nexus: default theme" data-theme-key="" data-tip-title="Nexus" data-tip-text="Default theme"><canvas width="40" height="40"></canvas></button>
     <div class="inv-grid">${potions.map(([key, label, potion, verb], i) => {
@@ -2576,7 +2588,7 @@ function drawThemeMenu() {
       const kind = invKind(key);
       const what = kind === 'key' ? `${label} key` : kind === 'brew' ? potion : `${label} potion`;
       return h`<button type="button" class="inv-slot ${SLOT_CUTS[i] ?? ''}${gone ? ' drunk' : ''}" role="menuitemradio" aria-checked="${key === current}" aria-label="${gone ? `${what}, used` : `${verb ?? (kind === 'key' ? 'Use' : 'Drink')} the ${what} (click)`}" data-theme-key="${key}"${!gone && it ? raw(` data-tip="${it.id}"`) : ''}><span class="inv-num" aria-hidden="true">${i + 1}</span>${gone ? '' : h`<canvas width="56" height="56" data-potion="${it?.id ?? ''}"></canvas>`}</button>`;
-    })}</div></div>`);
+    })}</div></div><button type="button" class="cheat-switch" role="switch" aria-checked="${document.documentElement.classList.contains('hide-cheaters')}" title="Hide cheaters"><span class="cs-track"><span class="cs-knob"></span></span><span class="cs-label">Hide cheaters</span></button>`);
   themeMenu.querySelectorAll('canvas[data-potion]').forEach(async c => {
     const it = ITEMS.get(Number(c.dataset.potion));
     if (it?.sprite) c.getContext('2d').drawImage(await itemTexture(it, 4), 0, 0);
@@ -2586,15 +2598,15 @@ function drawThemeMenu() {
   drawSoundIcon();
   drawPoopIcon();
 }
-// The cheaters button, beside the sound button: a grey poop while cheaters are hidden (the
-// default), a brown one while they are shown.
-const cheaterTip = () => (hidingCheaters() ? 'Hidden: click to show them' : 'Shown: click to hide them');
+// The poop button, beside the sound button: whether cheaters' poop shows on every page (brown)
+// or only on the leaderboards (grey, the default). Only while cheaters are shown.
+const poopTip = () => (poopEverywhere ? 'On every page: click for leaderboards only' : 'On leaderboards only: click to show it everywhere');
 function drawPoopIcon() {
   const b = themeMenu.querySelector('.inv-poop');
   if (!b) return;
-  b.setAttribute('aria-pressed', String(!hidingCheaters()));
-  b.dataset.tipText = cheaterTip();
-  drawIcon('.inv-poop', hidingCheaters() ? '/icons/poop-off.png' : '/icons/poop-on.png');
+  b.setAttribute('aria-pressed', String(poopEverywhere));
+  b.dataset.tipText = poopTip();
+  drawIcon('.inv-poop', poopEverywhere ? '/icons/poop-on.png' : '/icons/poop-off.png');
 }
 function drawIcon(sel, src) {
   const img = new Image();
@@ -2988,7 +3000,14 @@ themeButton.addEventListener('click', e => {
 // open, so items can be used one after another.
 themeMenu.addEventListener('click', e => {
   e.stopPropagation();
-  if (e.target.closest('.inv-poop')) { hideTip(); return setHideCheaters(!hidingCheaters()); }
+  if (e.target.closest('.cheat-switch')) return setHideCheaters(!document.documentElement.classList.contains('hide-cheaters'));
+  if (e.target.closest('.inv-poop')) {
+    poopEverywhere = !poopEverywhere;
+    try { localStorage.setItem('poopStars', poopEverywhere ? '1' : '0'); } catch { /* storage unavailable */ }
+    hideTip();
+    drawPoopIcon();
+    return route();
+  }
   if (e.target.closest('.inv-nexus')) return nexus();
   if (e.target.closest('.inv-sound')) {
     muted = !muted;
@@ -3057,16 +3076,22 @@ function poll() {
 setInterval(poll, POLL);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
 
-// Hide cheaters: the poop button in the settings menu, beside the sound button.
+// Hide cheaters: the switch beside the settings cog (and in the cog's menu on narrow screens).
 // On, the boards, feeds and counts come from the API without marked cheaters (see get()), and
 // the page is drawn again; where they still appear (guild pages, their own profile, search)
 // their names are crossed out. On by default; only a visitor's own choice is saved, and
 // theme.js applies it before the first paint.
 function setHideCheaters(on, chosen = true) {
   document.documentElement.classList.toggle('hide-cheaters', on);
-  drawPoopIcon();
+  document.querySelectorAll('.cheat-switch').forEach(b => b.setAttribute('aria-checked', String(on)));
   if (!chosen) return;
   try { localStorage.setItem('hideCheaters2', on ? '1' : '0'); localStorage.removeItem('hideCheaters'); } catch { /* storage unavailable */ }
   loadCrown().then(() => route());
 }
+document.addEventListener('click', e => {
+  const b = e.target.closest('.cheat-switch');
+  if (!b) return;
+  e.stopPropagation();
+  setHideCheaters(!document.documentElement.classList.contains('hide-cheaters'));
+});
 setHideCheaters(hidingCheaters(), false);
