@@ -3038,12 +3038,14 @@ setInterval(() => { footer(); loadCrown(); loadCheaters(); }, 60000);
 // Hide cheaters: the switch beside the settings cog (and in the cog's menu on narrow screens).
 // On, the boards, feeds and counts come from the API without marked cheaters (see get()), and
 // the page is drawn again; where they still appear (guild pages, their own profile, search)
-// their names are crossed out. Remembered per browser; theme.js applies it before the first paint.
-function setHideCheaters(on, redraw = true) {
+// their names are crossed out. On by default; only a visitor's own choice is saved, and
+// theme.js applies it before the first paint.
+function setHideCheaters(on, chosen = true) {
   document.documentElement.classList.toggle('hide-cheaters', on);
-  try { localStorage.setItem('hideCheaters', on ? '1' : '0'); } catch { /* storage unavailable */ }
   document.querySelectorAll('.cheat-switch').forEach(b => b.setAttribute('aria-checked', String(on)));
-  if (redraw) loadCrown().then(() => route());
+  if (!chosen) return;
+  try { localStorage.setItem('hideCheaters2', on ? '1' : '0'); localStorage.removeItem('hideCheaters'); } catch { /* storage unavailable */ }
+  loadCrown().then(() => route());
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('.cheat-switch');
