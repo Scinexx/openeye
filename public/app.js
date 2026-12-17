@@ -214,19 +214,14 @@ function crownIcon(stars, size = 16, fill = null) {
   return h`<svg class="crown" width="${size}" height="${size}" viewBox="0 0 24 24" role="img" aria-label="${label}"><title>${label}</title><path fill="${STAR_COLORS[tier]}" stroke="#1b1e26" stroke-width="1.6" stroke-linejoin="round" d="M2.5 7.5l5 4.5 4.5-8 4.5 8 5-4.5-1.8 12.5H4.3z"/><path fill="#1b1e26" fill-opacity=".28" d="M4 17.2h16l-.3 2.3H4.3z"/><circle cx="2.5" cy="7.2" r="1.5" fill="${STAR_COLORS[tier]}" stroke="#1b1e26" stroke-width="1.2"/><circle cx="12" cy="3.4" r="1.5" fill="${STAR_COLORS[tier]}" stroke="#1b1e26" stroke-width="1.2"/><circle cx="21.5" cy="7.2" r="1.5" fill="${STAR_COLORS[tier]}" stroke="#1b1e26" stroke-width="1.2"/></svg>`;
 }
 // Marked cheaters: accounts the game server has confirmed cheating (its hiscores'
-// reviewed_accounts). Every name they have played under gets a poop in place of their star.
+// reviewed_accounts), by every name they have played under. Nothing marks them unless the
+// visitor hides cheaters; then they are left out of the lists, or crossed out where they stay.
 let CHEATERS = new Map();
 async function loadCheaters() {
   try { CHEATERS = new Map((await get('/api/cheaters')).cheaters.map(c => [c.name.toLowerCase(), c.since])); } catch { /* keep the last list */ }
 }
 const cheater = name => CHEATERS.has(String(name ?? '').toLowerCase());
-function poopIcon(stars, size = 16) {
-  // Coloured like the rank star it replaces: one silhouette with a dark outline, nothing inside.
-  const tier = Math.min(5, Math.floor((stars ?? 0) / Math.max(1, CLASSES.size)));
-  const shape = '<rect x="2" y="15" width="20" height="7.5" rx="3.6"/><rect x="4.8" y="9.6" width="14.4" height="6.6" rx="3.2"/><path d="M8 10.6c0-2.6 1.8-3.9 4-4.1 1.2-.1 1.6-1.2 1-2.9 2.9.6 4.2 2.8 4 4.9-.1 1.2-.5 2.1-1 2.1z"/>';
-  return h`<svg class="poop" width="${size}" height="${size}" viewBox="0 0 24 24" role="img" aria-label="Cheater"><title>Cheater</title><g fill="#1b1e26" stroke="#1b1e26" stroke-width="3" stroke-linejoin="round">${raw(shape)}</g><g fill="${STAR_COLOR_LIST[tier]}">${raw(shape)}</g></svg>`;
-}
-const rankIcon = (name, stars, size = 16, star = true) => (cheater(name) ? poopIcon(stars, size) : crowned(name) ? crownIcon(stars, size) : star ? starIcon(stars, size) : '');
+const rankIcon = (name, stars, size = 16, star = true) => (crowned(name) ? crownIcon(stars, size) : star ? starIcon(stars, size) : '');
 const playerLink = (name, stars, {star = true} = {}) => h`<span class="player${cheater(name) ? ' is-cheater' : ''}">${rankIcon(name, stars, 16, star)}<a href="/player/${encodeURIComponent(name)}" data-link>${name}</a></span>`;
 // Bots have no player page, so their name is plain text with a badge.
 const ownerLink = d => (d.is_bot ? h`<span class="who">${d.name} <span class="badge bot" title="A computer-controlled character run by the game server">Bot</span></span>`
@@ -1117,7 +1112,7 @@ function profileStats(data, p, estimated, killer) {
 // ---- The Crown: every reign since records began ----
 const CROWN_SPANS = [[1, '24 hours'], [7, '7 days'], [30, '30 days'], [0, 'All time']];
 const ordinal = n => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
-const crownWho = (name, stars, size = 16) => h`<span class="player${cheater(name) ? ' is-cheater' : ''}">${cheater(name) ? poopIcon(stars, size) : crownIcon(stars, size)}<a href="/player/${encodeURIComponent(name)}" data-link>${name}</a></span>`;
+const crownWho = (name, stars, size = 16) => h`<span class="player${cheater(name) ? ' is-cheater' : ''}">${crownIcon(stars, size)}<a href="/player/${encodeURIComponent(name)}" data-link>${name}</a></span>`;
 
 async function crownPage() {
   const d = await get('/api/crown-history');
@@ -1296,7 +1291,7 @@ async function player(name) {
     ...data.fameGains.map(g => g.at), ...data.collection.map(c => c.found_at), ...data.deaths.map(d => d.died_at ?? 0)) || null;
   view(h`
     <div class="player-head">
-      ${cheater(p.name) ? poopIcon(p.stars, 34) : crowned(p.name) ? crownIcon(p.stars, 34) : starIcon(p.stars, 34)}
+      ${crowned(p.name) ? crownIcon(p.stars, 34) : starIcon(p.stars, 34)}
       <h1${raw(cheater(p.name) ? ' class="is-cheater"' : '')}>${p.name}</h1>
       ${discordIcon(p.discord_id)}
       ${!p.listed ? h`<span class="badge">No longer on the hiscores</span>` : ''}
@@ -3033,7 +3028,22 @@ drawBrand();
 themeFx(document.documentElement.dataset.theme ?? '');
 route();
 footer();
-setInterval(() => { footer(); loadCrown(); loadCheaters(); }, 60000);
+// Keeping up to date: every minute the footer's status and the crown, and every five minutes the
+// cheater list (the server only changes it with the hiscores, every five minutes). A tab in the
+// background asks for nothing; when it is shown again it catches up at once, so nothing looks stale.
+const POLL = 60000, CHEATER_POLL = 5 * 60000;
+let lastPoll = Date.now(), lastCheaters = Date.now();
+function poll() {
+  if (document.hidden) return;
+  const t = Date.now();
+  if (t - lastPoll < POLL - 1000) return;
+  lastPoll = t;
+  footer();
+  loadCrown();
+  if (t - lastCheaters >= CHEATER_POLL) { lastCheaters = t; loadCheaters(); }
+}
+setInterval(poll, POLL);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
 
 // Hide cheaters: the switch beside the settings cog (and in the cog's menu on narrow screens).
 // On, the boards, feeds and counts come from the API without marked cheaters (see get()), and

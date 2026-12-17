@@ -514,8 +514,6 @@ td.main-metric { font: 700 1.15rem var(--display); color: var(--accent); }
 
 /* Star rank icon next to player names */
 .player { display: inline-flex; align-items: center; gap: 5px; }
-/* A marked cheater's poop, in place of their star. */
-.poop { flex: none; display: inline-block; vertical-align: -2px; }
 /* Hide cheaters: the boards and feeds come without them (the API's clean mode); where a cheater
    still shows (guild pages, their own profile, search) the name is crossed out. */
 html.hide-cheaters .is-cheater { opacity: .45; }
@@ -523,8 +521,8 @@ html.hide-cheaters .is-cheater a { text-decoration: line-through; text-decoratio
 /* Headings fill their letters with a gradient (transparent text), so the line gets its own colour. */
 html.hide-cheaters h1.is-cheater { text-decoration: line-through; text-decoration-thickness: .12em; text-decoration-color: var(--bone); }
 .star { flex: none; display: inline-block; vertical-align: -2px; }
-.rows .title .star, .rows .title .poop { margin-right: 5px; }
-.player-head .star, .player-head .poop { align-self: center; }
+.rows .title .star { margin-right: 5px; }
+.player-head .star { align-self: center; }
 .tabs.compact button { padding: 6px 10px; font-size: 0.95rem; }
 
 /* Loot history */
