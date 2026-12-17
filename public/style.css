@@ -82,7 +82,7 @@ p { margin: 0; }
   position: sticky; top: 0; z-index: 5;
 }
 .topbar-inner {
-  max-width: calc(var(--max) + 140px); margin: 0 auto; padding: 10px var(--gutter);
+  max-width: var(--max); margin: 0 auto; padding: 10px var(--gutter);
   display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
 }
 .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font: 700 1.5rem var(--display); }
@@ -102,24 +102,7 @@ p { margin: 0; }
   border-color: var(--bevel-dark) var(--bevel-light) var(--bevel-light) var(--bevel-dark);
 }
 .search { margin-left: auto; position: relative; display: flex; align-items: stretch; }
-.settings { position: relative; }
-/* The Hide cheaters switch: beside the cog; on narrower screens just the switch, and below
-   that it moves into the cog's menu so the header stays on one line. */
-.cheat-switch { display: flex; align-items: center; gap: 7px; padding: 0; border: 0; background: none; cursor: pointer; color: var(--bone-dim);
-  font: .82rem var(--display); white-space: nowrap; }
-.cheat-switch:hover { color: var(--bone); }
-.cheat-switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-.cs-track { position: relative; flex: none; width: 34px; height: 18px; background: var(--stone-deep);
-  border: 2px solid; border-color: var(--bevel-dark) var(--bevel-light) var(--bevel-light) var(--bevel-dark); }
-.cs-knob { position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; background: var(--bone-dim); transition: transform .15s; }
-.cheat-switch[aria-checked="true"] { color: var(--bone); }
-.cheat-switch[aria-checked="true"] .cs-track { background: #8c2323; }
-.cheat-switch[aria-checked="true"] .cs-knob { transform: translateX(16px); background: #fff; }
-.theme-menu .cheat-switch { display: none; width: 200px; padding: 0 14px 12px; background: #363636; justify-content: space-between; flex-direction: row-reverse;
-  font: 700 15px "Tooltip Sans", "Myriad Pro", sans-serif; color: #b3b3b3; }
-@media (prefers-reduced-motion: reduce) { .cs-knob { transition: none; } }
-@media (max-width: 1319px) { .topbar-inner > .cheat-switch .cs-label { display: none; } }
-@media (max-width: 1219px) { .topbar-inner > .cheat-switch { display: none; } .theme-menu .cheat-switch { display: flex; } }
+.settings { position: relative; } }
 /* Shown under the header when the data has not been updated for a while. */
 .stale-note { width: calc(100% - 2 * var(--gutter)); max-width: calc(var(--max) - 2 * var(--gutter)); margin: 12px auto 0; padding: 8px 14px; background: var(--panel); color: var(--bone);
   border-left: 4px solid var(--accent); box-shadow: 0 2px 0 var(--bevel-dark); }
@@ -141,8 +124,11 @@ p { margin: 0; }
 .inv-nexus canvas { left: 0; top: 0; }
 .inv-sound { left: 120px; top: -4px; width: 40px; height: 40px; }
 .inv-sound canvas { left: 0; top: 0; }
+.inv-poop { left: 82px; top: -4px; width: 40px; height: 40px; }
+.inv-poop canvas { left: 0; top: 0; }
 /* IconButton mouseOverCT: ColorTransform(1, 220/255, 133/255). */
-.inv-nexus:hover canvas, .inv-nexus:focus-visible canvas, .inv-sound:hover canvas, .inv-sound:focus-visible canvas { filter: url(#nexus-hover); }
+.inv-nexus:hover canvas, .inv-nexus:focus-visible canvas, .inv-sound:hover canvas, .inv-sound:focus-visible canvas,
+.inv-poop:hover canvas, .inv-poop:focus-visible canvas { filter: url(#nexus-hover); }
 .inv-grid { position: absolute; left: 14px; top: 44px; width: 172px; height: 84px; }
 .inv-slot { position: absolute !important; width: 40px; height: 40px; }
 .inv-slot:nth-child(4n+2) { left: 44px; } .inv-slot:nth-child(4n+3) { left: 88px; } .inv-slot:nth-child(4n) { left: 132px; } .inv-slot:nth-child(4n+1) { left: 0; }
@@ -514,8 +500,9 @@ td.main-metric { font: 700 1.15rem var(--display); color: var(--accent); }
 
 /* Star rank icon next to player names */
 .player { display: inline-flex; align-items: center; gap: 5px; }
-/* Hide cheaters: the boards and feeds come without them (the API's clean mode); where a cheater
-   still shows (guild pages, their own profile, search) the name is crossed out. */
+/* Hide cheaters (the poop button in the settings menu): the boards and feeds come without them
+   (the API's clean mode); where a cheater still shows (guild pages, their own profile, search)
+   the name is crossed out. */
 html.hide-cheaters .is-cheater { opacity: .45; }
 html.hide-cheaters .is-cheater a { text-decoration: line-through; text-decoration-thickness: 2px; text-decoration-color: currentColor; }
 /* Headings fill their letters with a gradient (transparent text), so the line gets its own colour. */

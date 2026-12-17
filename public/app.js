@@ -2567,6 +2567,7 @@ function drawThemeMenu() {
   const potions = invItems();
   themeMenu.innerHTML = String(h`<div class="inv-panel">
     <span class="inv-title">Themes</span>
+    <button type="button" class="inv-poop" aria-pressed="${!hidingCheaters()}" aria-label="Cheaters" data-tip-title="Cheaters" data-tip-text="${cheaterTip()}"><canvas width="40" height="40"></canvas></button>
     <button type="button" class="inv-sound" aria-pressed="${!muted}" aria-label="Sound" data-tip-title="Sound" data-tip-text="${muted ? 'Off: click to turn sounds on' : 'On: click to mute every sound'}"><canvas width="40" height="40"></canvas></button>
     <button type="button" class="inv-nexus" role="menuitemradio" aria-checked="${current === ''}" aria-label="Nexus: default theme" data-theme-key="" data-tip-title="Nexus" data-tip-text="Default theme"><canvas width="40" height="40"></canvas></button>
     <div class="inv-grid">${potions.map(([key, label, potion, verb], i) => {
@@ -2575,7 +2576,7 @@ function drawThemeMenu() {
       const kind = invKind(key);
       const what = kind === 'key' ? `${label} key` : kind === 'brew' ? potion : `${label} potion`;
       return h`<button type="button" class="inv-slot ${SLOT_CUTS[i] ?? ''}${gone ? ' drunk' : ''}" role="menuitemradio" aria-checked="${key === current}" aria-label="${gone ? `${what}, used` : `${verb ?? (kind === 'key' ? 'Use' : 'Drink')} the ${what} (click)`}" data-theme-key="${key}"${!gone && it ? raw(` data-tip="${it.id}"`) : ''}><span class="inv-num" aria-hidden="true">${i + 1}</span>${gone ? '' : h`<canvas width="56" height="56" data-potion="${it?.id ?? ''}"></canvas>`}</button>`;
-    })}</div></div><button type="button" class="cheat-switch" role="switch" aria-checked="${document.documentElement.classList.contains('hide-cheaters')}" title="Hide cheaters"><span class="cs-track"><span class="cs-knob"></span></span><span class="cs-label">Hide cheaters</span></button>`);
+    })}</div></div>`);
   themeMenu.querySelectorAll('canvas[data-potion]').forEach(async c => {
     const it = ITEMS.get(Number(c.dataset.potion));
     if (it?.sprite) c.getContext('2d').drawImage(await itemTexture(it, 4), 0, 0);
@@ -2583,6 +2584,17 @@ function drawThemeMenu() {
   // IconButtons: the Nexus icon (lofiInterfaceBig 6) redrawn at its own size, tinted gold on hover.
   drawIcon('.inv-nexus', '/icons/nexus.png');
   drawSoundIcon();
+  drawPoopIcon();
+}
+// The cheaters button, beside the sound button: a grey poop while cheaters are hidden (the
+// default), a brown one while they are shown.
+const cheaterTip = () => (hidingCheaters() ? 'Hidden: click to show them' : 'Shown: click to hide them');
+function drawPoopIcon() {
+  const b = themeMenu.querySelector('.inv-poop');
+  if (!b) return;
+  b.setAttribute('aria-pressed', String(!hidingCheaters()));
+  b.dataset.tipText = cheaterTip();
+  drawIcon('.inv-poop', hidingCheaters() ? '/icons/poop-off.png' : '/icons/poop-on.png');
 }
 function drawIcon(sel, src) {
   const img = new Image();
@@ -2976,7 +2988,7 @@ themeButton.addEventListener('click', e => {
 // open, so items can be used one after another.
 themeMenu.addEventListener('click', e => {
   e.stopPropagation();
-  if (e.target.closest('.cheat-switch')) return setHideCheaters(!document.documentElement.classList.contains('hide-cheaters'));
+  if (e.target.closest('.inv-poop')) { hideTip(); return setHideCheaters(!hidingCheaters()); }
   if (e.target.closest('.inv-nexus')) return nexus();
   if (e.target.closest('.inv-sound')) {
     muted = !muted;
@@ -3045,22 +3057,16 @@ function poll() {
 setInterval(poll, POLL);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
 
-// Hide cheaters: the switch beside the settings cog (and in the cog's menu on narrow screens).
+// Hide cheaters: the poop button in the settings menu, beside the sound button.
 // On, the boards, feeds and counts come from the API without marked cheaters (see get()), and
 // the page is drawn again; where they still appear (guild pages, their own profile, search)
 // their names are crossed out. On by default; only a visitor's own choice is saved, and
 // theme.js applies it before the first paint.
 function setHideCheaters(on, chosen = true) {
   document.documentElement.classList.toggle('hide-cheaters', on);
-  document.querySelectorAll('.cheat-switch').forEach(b => b.setAttribute('aria-checked', String(on)));
+  drawPoopIcon();
   if (!chosen) return;
   try { localStorage.setItem('hideCheaters2', on ? '1' : '0'); localStorage.removeItem('hideCheaters'); } catch { /* storage unavailable */ }
   loadCrown().then(() => route());
 }
-document.addEventListener('click', e => {
-  const b = e.target.closest('.cheat-switch');
-  if (!b) return;
-  e.stopPropagation();
-  setHideCheaters(!document.documentElement.classList.contains('hide-cheaters'));
-});
 setHideCheaters(hidingCheaters(), false);
